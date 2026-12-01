@@ -1,74 +1,6 @@
 {
   "bots": [
     {
-      "bot_id": 4,
-      "auth_bot_login": {
-        "access_token": "8495509567:B30DE27E0570146B66382E492B916CA12F78793F2FB7752F5921E10BA35B11AC"
-      },
-      "access_bot": [
-        {
-          "uid": 18457983435,
-          "expire": "2054-04-15 04:25:39"
-        }
-      ],
-      "active-clan": true,
-      "botid": 19241212215,
-      "nickname": "Love cali"
-    },
-    {
-      "bot_id": 7,
-      "auth_bot_login": {
-        "access_token": "8501881545:E637761D36AC9B5A32A60174E8C3757A8304A7709B67714647E65D9C68F90A7E"
-      },
-      "access_bot": [
-        {
-          "uid": 18457983435,
-          "expire": "2054-04-15 04:06:35"
-        },
-        {
-          "uid": 1331676255,
-          "expire": "2026-12-24 06:10:29"
-        }
-      ],
-      "active-clan": true,
-      "botid": 19255476722,
-      "nickname": "NgAnhKiet_."
-    },
-    {
-      "bot_id": 12,
-      "auth_bot_login": {
-        "access_token": "8506109821:1283B40889D59965462AAB97A83F993E78F8B2C6DC356EA4BFABD7ED72D0CE58"
-      },
-      "access_bot": [
-        {
-          "uid": 18457983435,
-          "expire": "2054-04-15 02:57:23"
-        },
-        {
-          "uid": 2916565955,
-          "expire": "2027-02-25 14:33:50"
-        }
-      ],
-      "active-clan": true,
-      "botid": 19268213579,
-      "nickname": "thaovy123؝؝."
-    },
-    {
-      "bot_id": 13,
-      "auth_bot_login": {
-        "access_token": "8503093428:A1611F9E738B5F921D4170ED9073A064B1C726591AF0F2F95A339C0425BD3EBC"
-      },
-      "access_bot": [
-        {
-          "uid": 18457983435,
-          "expire": "2054-04-15 04:45:21"
-        }
-      ],
-      "active-clan": true,
-      "botid": 19259265374,
-      "nickname": "fwbメkane"
-    },
-    {
       "bot_id": 18,
       "auth_bot_login": {
         "access_token": "a1966efc00d2cd217cd481c64f6c2de9a02103c72f9373099f4f3661bb2c8aea"
@@ -76,7 +8,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-15 09:09:31"
+          "expire": "2054-04-17 08:00:45"
         },
         {
           "uid": 3391643669,
@@ -95,7 +27,11 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-15 09:10:54"
+          "expire": "2054-04-17 08:00:11"
+        },
+        {
+          "uid": 3391643669,
+          "expire": "2027-03-08 10:34:36"
         }
       ],
       "active-clan": true,
@@ -110,7 +46,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-15 09:10:42"
+          "expire": "2054-04-17 08:03:04"
         },
         {
           "uid": 3391643669,
@@ -120,6 +56,63 @@
       "active-clan": true,
       "botid": 19286741587,
       "nickname": "nguyenquy.42"
+    },
+    {
+      "bot_id": 21,
+      "auth_bot_login": {
+        "access_token": "8511548827:nhqwang875B279BC9"
+      },
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-16 08:12:06"
+        },
+        {
+          "uid": 2577356088,
+          "expire": "2027-03-08 11:58:57"
+        }
+      ],
+      "active-clan": true,
+      "botid": 19284554931,
+      "nickname": "nhqwan_Â³â·Â¹"
+    },
+    {
+      "bot_id": 22,
+      "auth_bot_login": {
+        "access_token": "8516458453:D0DBEA771BA7C883E1BAEB2B3FA77EF56CFE5C23F1C5C6D63CAA2D2F09B970ED"
+      },
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-17 06:56:51"
+        },
+        {
+          "uid": 210792164,
+          "expire": "2026-12-07 10:42:44"
+        }
+      ],
+      "active-clan": true,
+      "botid": 19294437929,
+      "nickname": "hÃ Â anhÂ tuáº¥n_"
+    },
+    {
+      "bot_id": 23,
+      "auth_bot_login": {
+        "access_token": "d63181eab21ecc0e05845334190ccab3a7434f02f946e4b09939d25ace50a27e"
+      },
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-17 07:30:29"
+        },
+        {
+          "uid": 1104453198,
+          "expire": "2026-12-01 14:50:50"
+        }
+      ],
+      "active-clan": true,
+      "botid": 19294890790,
+      "nickname": "zanxdev_8265"
     }
   ]
 }
