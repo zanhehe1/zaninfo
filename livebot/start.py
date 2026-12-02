@@ -10154,7 +10154,7 @@ def restart_bot():
     os.execv(sys.executable, ['python'] + sys.argv)
 
 def ping_api_keep_alive():
-    url = "https://livebotctvz.onrender.com/"
+    url = "https://zanlivebotctvz.onrender.com/"
     
     while True:
         try:
