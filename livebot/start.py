@@ -41,7 +41,7 @@ if os.path.exists(ADMIN_FILE):
     except Exception as e:
         print(f"[ADMIN] Lỗi load: {e}")
 
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "8976269080:AAH1OCeDXNRnriGZQmAPkWANlD066mnWlV0")
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "8789398777:AAGoum1jwQgoQNTnPQUUukoBw90ke-daRl8")
 lib.init_bot(TELEGRAM_TOKEN)
 bot_tg = lib.bot_tg
 telegram_bot = bot_tg
