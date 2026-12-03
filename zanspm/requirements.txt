@@ -1,5 +1,0 @@
-aiohttp
-psutil
-pycryptodome
-protobuf-decoder
-requests
