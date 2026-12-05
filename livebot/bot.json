@@ -1,21 +1,6 @@
 {
   "bots": [
     {
-      "bot_id": 1,
-      "auth_bot_login": {
-        "access_token": "8526171128:chun_dz_XM5LF0XCRWG66GS"
-      },
-      "access_bot": [
-        {
-          "uid": 18457983435,
-          "expire": "2054-04-21 01:24:25"
-        }
-      ],
-      "active-clan": true,
-      "botid": 19323141831,
-      "nickname": "Chung⁹²⁰⁸³⁸⁸"
-    },
-    {
       "bot_id": 2,
       "auth_bot_login": {
         "access_token": "1fde7795be5fde34b2727aaefb13c6ea65048982e785265a1c09e9cbe6a5a5b8"
@@ -23,7 +8,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-21 03:52:42"
+          "expire": "2054-04-21 09:50:32"
         },
         {
           "uid": 3391643669,
@@ -42,7 +27,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-21 03:00:38"
+          "expire": "2054-04-21 09:50:33"
         },
         {
           "uid": 3391643669,
@@ -61,7 +46,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-21 05:58:08"
+          "expire": "2054-04-21 09:50:32"
         },
         {
           "uid": 3391643669,
@@ -80,7 +65,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-21 06:11:40"
+          "expire": "2054-04-21 09:50:44"
         },
         {
           "uid": 474175784,
@@ -89,7 +74,7 @@
       ],
       "active-clan": true,
       "botid": 19336964435,
-      "nickname": "shop thu đỗ1"
+      "nickname": "shopÂ thuÂ Äá»1"
     }
   ]
 }
