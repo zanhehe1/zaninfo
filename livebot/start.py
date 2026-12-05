@@ -9,7 +9,7 @@ import string
 import lib
 from lib import *
 from GPackGEN import *
-from ReQAPI import *
+from zandev.ReQAPI import *
 from flask import Flask, jsonify, request 
 from functools import wraps
 temp_tokens = {}
@@ -41,7 +41,7 @@ if os.path.exists(ADMIN_FILE):
     except Exception as e:
         print(f"[ADMIN] Lỗi load: {e}")
 
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "8976269080:AAGl_B4sjdoXu92F-w9n1L4ES03U1Kmzuyc")
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "8853700916:AAGZCEhh0MYVgKKn6fp_fNaq-OpL2tJizdg")
 lib.init_bot(TELEGRAM_TOKEN)
 bot_tg = lib.bot_tg
 telegram_bot = bot_tg
@@ -2843,7 +2843,6 @@ Telegram: @zanxgay""")
          ]
 
          tc = getattr(self, "_last_teamcode", None)
-
          try:
              saved_uids = list(set(int(x) for x in (self.ids or []) if str(x).isdigit()))
          except Exception:
@@ -2867,89 +2866,84 @@ Telegram: @zanxgay""")
              if 10**7 <= u <= 10**11 and u not in full_uids:
                  full_uids.append(u)
 
-         log(f"[ALL S7] tc={tc} saved={len(saved_uids)} full={len(full_uids)}: {full_uids}")
-
          if not full_uids:
-             self._bot.reply(cid, type,
-                 "[B][c][FF0000]❌ Không có UID nào trong đội!")
+             self._bot.reply(cid, type, "[B][c][FF0000]❌ Không có UID nào trong đội!")
              return
 
-         # Reply y hệt /abc
-         self._bot.reply(
-             cid,
-             type,
+         # Tắt scan UID trong lúc múa
+         was_scanning = getattr(self, "uid_saver_active", False)
+         if was_scanning:
+             self._uid_saver_stop()
+         self.is_trolling = False
+         self.rstatus = (0, 0)
+         self.stop_actions.clear()
+
+         self._bot.reply(cid, type,
              "[B][C][FFFFFF]Xin chào!\n"
              "[FFFFFF]Loại lệnh: [00ffb3]ALL S7\n\n"
              "[FFFFFF]TikTok Admin: [00ffff]@itsmyfault.9\n"
-             "[C0C0C0]Developer: @zanxgay"
-         )
-
-         self._bot.reply(
-             cid,
-             type,
+             "[C0C0C0]Developer: @zanxgay")
+         self._bot.reply(cid, type,
              f"[B][C][00ff00]『 ACTIVE 』 → {len(full_uids)} UID\n"
-             "[ffffff]Telegram: [00fffb]@zanxgay"
-         )
+             "[ffffff]Telegram: [00fffb]@zanxgay")
 
-         # Hàm gửi emote cho 1 UID
-         def _send_emote_to_uid(target_uid, emote):
+         # Build packet trước 1 lần cho từng UID để giảm delay
+         def _build_pkt(target_uid, emote):
              try:
-                 pkt = None
                  if getattr(self, "_gen", None) and hasattr(self._gen, "_builder"):
-                     pkt = self._gen._builder([
+                     return self._gen._builder([
                          (0, 5), (1, 21),
                          (2, {1: 804266360, 2: 909000001,
                               5: {1: int(target_uid), 3: int(emote)}}),
                      ])
-                 if not pkt:
-                     pkt = self._bot.play_emote(emote, [int(target_uid)])
-                 if pkt and self.sock39699:
-                     self.sock39699.sendall(pkt)
-             except Exception as e:
-                 log(f"[ALL S7] emote {emote} -> {target_uid} err: {e}")
+             except Exception:
+                 pass
+             try:
+                 return self._bot.play_emote(emote, [int(target_uid)])
+             except Exception:
+                 return None
 
-         # MÚA ĐỀU — gửi emote cho tất cả UID cùng lúc
-         self.stop_actions.clear()
-         self.is_trolling = True
+         def _send_batch(emote):
+             # build sẵn tất cả packet
+             packets = []
+             for u in full_uids:
+                 p = _build_pkt(u, emote)
+                 if p:
+                     packets.append(p)
+             # gửi liên tiếp không sleep
+             for p in packets:
+                 if self.stop_actions.is_set():
+                     return False
+                 try:
+                     self.sock39699.sendall(p)
+                 except Exception:
+                     pass
+             return True
+
          try:
              for emote in s7_emotes:
                  if self.stop_actions.is_set():
                      break
                  if not getattr(self, "sock39699", None):
                      break
-
-                 # Gửi emote cho tất cả UID CÙNG LÚC (multi-thread)
-                 threads = []
-                 for u in full_uids:
-                     t = threading.Thread(target=_send_emote_to_uid, args=(u, emote))
-                     t.start()
-                     threads.append(t)
-
-                 # Chờ tất cả gửi xong
-                 for t in threads:
-                     t.join()
-
-                 # Delay 5s giữa các emote (có thể /stop)
-                 for _ in range(50):
-                     if self.stop_actions.is_set():
-                         break
-                     time.sleep(0.1)
+                 if not _send_batch(emote):
+                     break
+                 # delay 5s có thể /stop ngay
+                 self.stop_actions.wait(timeout=5.0)
 
              if self.stop_actions.is_set():
-                 self._bot.reply(cid, type,
-                     "[B][C][ff0000]⏹️ Đã dừng theo yêu cầu!")
+                 self._bot.reply(cid, type, "[B][C][ff0000]⏹️ Đã dừng theo yêu cầu!")
              else:
-                 done_msg = (
+                 self._bot.reply(cid, type,
                      f"[B][C][FFFFFF]Hoàn Tất ALL S7!\n"
                      f"[FFFFFF]Thể Loại Lệnh: [00ffb3]ALL S7\n\n"
                      f"[FFFFFF]TikTok Admin: [00ffff]@itsmyfault.9\n"
-                     f"[C0C0C0]Đã múa cho {len(full_uids)} UID!"
-                 )
-                 self._bot.reply(cid, type, done_msg)
+                     f"[C0C0C0]Đã múa cho {len(full_uids)} UID!")
          finally:
-             # Không rời đội — chỉ dừng hành động
              self.is_trolling = False
              self.rstatus = (0, 0)
+             if was_scanning:
+                 self._uid_saver_start()
 
      threading.Thread(target=_do_all_s7, daemon=True).start()
      return
