@@ -1,10 +1,20 @@
-import requests, json, base64, time, struct, datetime, re, hmac, hashlib, random, uuid
+import requests, json, base64, time, struct, datetime, re, hmac, hashlib, random, uuid, traceback
+from urllib.parse import urlparse
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
 from protobuf_decoder.protobuf_decoder import Parser
 from typing import Dict, Any, Optional, Tuple, Union, TypedDict, List
 from dataclasses import dataclass
 from enum import IntEnum
+import urllib3
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
+
+def log_all(tag: str, msg: str):
+    ts = datetime.datetime.now().strftime("%H:%M:%S.%f")[:-3]
+    print(f"[{ts}][{tag}] {msg}", flush=True)
+
 
 class ProtoBuf:
     def __init__(self, data):
@@ -32,8 +42,10 @@ class ProtoBuf:
         length, pos = self.varint(buffer, pos)
         newpos = min(pos + length, len(buffer))
         value = buffer[pos:newpos]
-        try: value = value.decode("utf-8")
-        except: pass
+        try:
+            value = value.decode("utf-8")
+        except Exception:
+            pass
         return value, newpos
 
     def fixed32(self, buffer: bytes, pos: int) -> Tuple[int, int]:
@@ -43,15 +55,21 @@ class ProtoBuf:
         return (struct.unpack("<Q", buffer[pos:pos + 8])[0], pos + 8) if pos + 8 <= len(buffer) else (0, pos)
 
     def parse_field(self, buffer: bytes, pos: int) -> Tuple[int, Any, int]:
-        if pos >= len(buffer): return 0, None, pos
+        if pos >= len(buffer):
+            return 0, None, pos
         key, pos = self.varint(buffer, pos)
         field_number, wire_type = key >> 3, key & 0x7
         try:
-            if wire_type == 0: value, pos = self.varint(buffer, pos)
-            elif wire_type == 1: value, pos = self.fixed64(buffer, pos)
-            elif wire_type == 2: value, pos = self.string(buffer, pos)
-            elif wire_type == 5: value, pos = self.fixed32(buffer, pos)
-            else: return field_number, None, pos
+            if wire_type == 0:
+                value, pos = self.varint(buffer, pos)
+            elif wire_type == 1:
+                value, pos = self.fixed64(buffer, pos)
+            elif wire_type == 2:
+                value, pos = self.string(buffer, pos)
+            elif wire_type == 5:
+                value, pos = self.fixed32(buffer, pos)
+            else:
+                return field_number, None, pos
         except (struct.error, IndexError):
             return field_number, None, pos
         return field_number, value, pos
@@ -65,8 +83,10 @@ class ProtoBuf:
             if isinstance(value, bytes) and value:
                 try:
                     nested = self.protobuf(value)
-                    if nested: value = nested
-                except: pass
+                    if nested:
+                        value = nested
+                except Exception:
+                    pass
             key = str(field_number)
             result.setdefault(key, []).append(value)
         return {k: v[0] if len(v) == 1 else v for k, v in result.items()}
@@ -75,19 +95,24 @@ class ProtoBuf:
         start = pos
         key, pos = self.varint(buf, pos)
         num, wt = key >> 3, key & 0x7
-        if wt == 0: _, end = self.varint(buf, pos)
-        elif wt == 1: end = pos + 8
+        if wt == 0:
+            _, end = self.varint(buf, pos)
+        elif wt == 1:
+            end = pos + 8
         elif wt == 2:
             length, lp = self.varint(buf, pos)
             end = lp + length
-        elif wt == 5: end = pos + 4
-        else: return num, wt, b'', pos, pos
+        elif wt == 5:
+            end = pos + 4
+        else:
+            return num, wt, b"", pos, pos
         return num, wt, buf[start:end], pos, end
 
     def EXTRACT_FIELDS(self, fields: List[int], mode: str = "repeated") -> List:
         cur = self.data
         for depth, target in enumerate(fields):
-            pos = 0; found = False
+            pos = 0
+            found = False
             if depth == len(fields) - 1:
                 results = []
                 while pos < len(cur):
@@ -108,8 +133,10 @@ class ProtoBuf:
                             else:
                                 results.append(cur[val_start:val_end])
                     pos = val_end
-                if len(results) == 0: return []
-                if len(results) == 1: return results[0]
+                if len(results) == 0:
+                    return []
+                if len(results) == 1:
+                    return results[0]
                 return results
             else:
                 while pos < len(cur):
@@ -117,9 +144,11 @@ class ProtoBuf:
                     if num == target and wt == 2:
                         _, lp = self.varint(cur, val_start)
                         cur = cur[lp:val_end]
-                        found = True; break
+                        found = True
+                        break
                     pos = val_end
-                if not found: return []
+                if not found:
+                    return []
         return []
 
 
@@ -132,6 +161,7 @@ def Encrypt(value):
     result.append(value)
     return bytes(result)
 
+
 def Decrypt(value):
     result, shift = 0, 0
     for byte in bytes.fromhex(value):
@@ -140,6 +170,7 @@ def Decrypt(value):
             break
         shift += 7
     return result
+
 
 def parse_results(parsed_results):
     result_dict = {}
@@ -153,42 +184,57 @@ def parse_results(parsed_results):
             field_data = parse_results(result.data.results)
         result_dict[result.field].append(field_data)
     return {
-        key: value[0] if len(value) == 1
-        else value for key, value in result_dict.items()
+        key: value[0] if len(value) == 1 else value
+        for key, value in result_dict.items()
     }
+
 
 protobuf_dec = lambda data: json.dumps(parse_results(
     Parser().parse(data)
 ), ensure_ascii=False)
 
+
 def AES_CBC128(data, key, iv):
+    key = (key[:16] if isinstance(key, (bytes, bytearray)) else bytes(key)[:16]).ljust(16, b"\x00")
+    iv = (iv[:16] if isinstance(iv, (bytes, bytearray)) else bytes(iv)[:16]).ljust(16, b"\x00")
     cipher = AES.new(key, AES.MODE_CBC, iv)
     return cipher.encrypt(pad(data, 0x10))
+
 
 def _scalar(v):
     while isinstance(v, (list, tuple)) and v:
         v = v[0]
     return v
 
+
 def _as_bytes(v):
     v = _scalar(v)
-    if v is None: return None
-    if isinstance(v, bytes): return v
-    if isinstance(v, bytearray): return bytes(v)
-    if isinstance(v, str): return v.encode("latin-1")
+    if v is None:
+        return None
+    if isinstance(v, bytes):
+        return v
+    if isinstance(v, bytearray):
+        return bytes(v)
+    if isinstance(v, str):
+        return v.encode("latin-1")
     if isinstance(v, (list, tuple)):
-        try: return bytes(v)
-        except Exception: return None
+        try:
+            return bytes(v)
+        except Exception:
+            return None
     return None
+
 
 def create_varint_field(field_number, value):
     field_header = (field_number << 3) | 0
     return Encrypt(field_header) + Encrypt(value)
 
+
 def create_length_delimited_field(field_number, value):
     field_header = (field_number << 3) | 2
     encoded_value = value.encode() if isinstance(value, str) else value
     return Encrypt(field_header) + Encrypt(len(encoded_value)) + encoded_value
+
 
 def pb_encode(fields):
     packet = bytearray()
@@ -208,28 +254,33 @@ def pb_encode(fields):
     return bytes(packet)
 
 
-class gayerr(Exception): pass
+class gayerr(Exception):
+    pass
+
 
 @dataclass
 class account_data:
-    access_token = ""
-    open_id = ""
-    platform = 0x4
-    login_platform = 0x4
-    main_active_platform = 0x4
-    chat_ip = chat_port = online_ip = online_port = ""
-    create_time = None
-    expiry_time = None
-    guild_id = None
-    guild_code = None
-    login_token = None
-    account_id = None
-    server = None
-    base_url = None
-    login_time = None
-    key = None
-    iv = None
-    device_id = None
+    access_token: str = ""
+    open_id: str = ""
+    platform: int = 0x4
+    login_platform: int = 0x4
+    main_active_platform: Optional[int] = 0x4
+    chat_ip: str = ""
+    chat_port: str = ""
+    online_ip: str = ""
+    online_port: str = ""
+    create_time: Optional[int] = None
+    expiry_time: Optional[int] = None
+    guild_id: Any = None
+    guild_code: Any = None
+    login_token: Optional[str] = None
+    account_id: Optional[str] = None
+    server: Optional[str] = None
+    base_url: Optional[str] = None
+    login_time: Optional[int] = None
+    key: Optional[bytes] = None
+    iv: Optional[bytes] = None
+    device_id: Optional[str] = None
 
 
 class gringay:
@@ -237,45 +288,75 @@ class gringay:
     def tokendecode(token):
         try:
             parts = token.split(".")
-            if len(parts) != 3: raise gayerr("Invalid token format")
+            if len(parts) != 3:
+                raise gayerr("Invalid token format")
             payload = parts[1]
             payload += "=" * (0x4 - len(payload) % 0x4)
-            return json.loads(base64.urlsafe_b64decode(payload).decode('utf-8'))
-        except (ValueError, json.JSONDecodeError) as e: pass
+            return json.loads(base64.urlsafe_b64decode(payload).decode("utf-8"))
+        except (ValueError, json.JSONDecodeError, gayerr) as e:
+            log_all("tokendecode", f"ERR: {e}")
+            return None
 
     @staticmethod
     def format_timestamp(timestamp):
-        if timestamp is None: return ""
-        return time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(timestamp))
+        if timestamp is None:
+            return ""
+        return time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(timestamp))
+
 
 def storeApps(package):
-    I = requests.get(f"https://play.google.com/store/apps/%s" % package)
+    I = requests.get(f"https://play.google.com/store/apps/%s" % package, timeout=15)
     I = re.search(r'\[\[\["(\d+\.\d+\.\d+)"\]\]', I.text)
-    if I: return I.group(1)
+    if I:
+        return I.group(1)
     return None
+
 
 def bdversion(ver: str = None):
     try:
         if not ver:
             try:
                 from google_play_scraper import app as play_store_app
-                result = play_store_app('com.dts.freefireth', lang="fr", country='fr')
-                ver = result['version']
+                result = play_store_app("com.dts.freefireth", lang="fr", country="fr")
+                ver = result["version"]
             except Exception:
-                ver = "1.132.9"
-        r = requests.get(f'https://version.ggwhitehawk.com/live/ver.php?version={ver}&lang=en&device=android&channel=android&appsttore=googleplay&region=ME&whitelist_version=1.3.0&whitelist_sp_version=1.0.0&device_name=google%20G011A&device_CPU=ARMv7%20VFPv3%20NEON%20VMH&device_GPU=Adreno%20(TM)%20640&device_mem=1993', verify=False, timeout=10).json()
-        data = {
-            "server_url": r['server_url'],
-            "latest_release_version": r.get('latest_release_version') or "OB55",
-            "remote_version": ver
+                ver = "1.132.21"
+        r = requests.get(
+            f"https://version.ggwhitehawk.com/live/ver.php?version={ver}&lang=en&device=android&channel=android&appsttore=googleplay&region=ME&whitelist_version=1.3.0&whitelist_sp_version=1.0.0&device_name=google%20G011A&device_CPU=ARMv7%20VFPv3%20NEON%20VMH&device_GPU=Adreno%20(TM)%20640&device_mem=1993",
+            verify=False,
+            timeout=10,
+        ).json()
+        log_all("bdversion", f"server_url={r.get('server_url')} ver={r.get('latest_release_version')} ip={r.get('client_ip')}")
+        return {
+            "server_url": r["server_url"],
+            "latest_release_version": r.get("latest_release_version") or "OB55",
+            "remote_version": ver,
         }
-        return data
     except Exception as e:
+        log_all("bdversion", f"FALLBACK ({e})")
         return {
             "server_url": "https://loginbp.ppmainecoonghj.com/",
             "latest_release_version": "OB55",
-            "remote_version": "1.132.9"
+            "remote_version": "1.132.21",
         }
+
+
+def _parse_ip_port(raw_val: Any, fallback_ip: str = "", fallback_port: str = "") -> Tuple[str, str]:
+    s = str(_scalar(raw_val) or "").strip()
+    if not s:
+        return fallback_ip, fallback_port
+    if ":" in s:
+        parts = s.rsplit(":", 1)
+        ip_part = parts[0].strip()
+        port_part = re.sub(r"\D", "", parts[1])
+        if ip_part and port_part:
+            return ip_part, port_part
+    if len(s) > 6:
+        port_part = s[-5:]
+        ip_part = s[:-6] if s[-6] in (":", "_", "-", "|", "/") else s[:-5]
+        if ip_part and port_part.isdigit():
+            return ip_part, port_part
+    return fallback_ip, fallback_port
 
 
 class APIClient:
@@ -284,23 +365,29 @@ class APIClient:
         self.logindata = {}
         detail_vers = bdversion()
         self.is_emulator = False
-        self.language = "en"
+        self.language = "hi"
         self.base_url = detail_vers["server_url"]
-        self.client_version = "1.132.9"
+        self.client_version = "2.133.21"
         self.release_version = detail_vers.get("latest_release_version") or "OB55"
         self.key = bytes([89, 103, 38, 116, 99, 37, 68, 69, 117, 104, 54, 37, 90, 99, 94, 56])
         self.iv = bytes([54, 111, 121, 90, 68, 114, 50, 50, 69, 51, 121, 99, 104, 106, 77, 37])
-        from urllib.parse import urlparse
-        host_name = "loginbp.ppmainecoonghj.com"
+        host_name = urlparse(self.base_url).hostname or "loginbp.ppmainecoonghj.com"
         self.session = requests.Session()
         self.session.headers.update({
             "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
-            "X-GA": "v1 1", "X-GA-SV": str(int(time.time())),
+            "X-GA": "v1 1",
+            "X-GA-SV": str(int(time.time())),
             "Content-Type": "application/x-www-form-urlencoded",
-            "Accept-Encoding": "deflate, gzip", "Accept": "*/*",
+            "Accept-Encoding": "deflate, gzip",
+            "Accept": "*/*",
             "X-Unity-Version": "2018.4.12f1",
-            "Host": host_name, "ReleaseVersion": self.release_version
+            "Host": host_name,
+            "ReleaseVersion": self.release_version,
         })
+
+    def _valid_aes_16(self, val: Any, fallback: bytes) -> bytes:
+        b = _as_bytes(val)
+        return b if (b is not None and len(b) == 16) else fallback
 
     def auth_guest_token(self, uid, password):
         payload = {
@@ -309,10 +396,10 @@ class APIClient:
             "response_type": "token",
             "client_type": "2",
             "client_id": "100067",
-            "client_secret": bytes([50,101,101,52,52,56,49,57,101,57,98,52,53,57,56,56,52,53,49,52,49,48,54,55,98,50,56,49,54,50,49,56,55,52,100,48,100,53,100,55,97,102,57,100,56,102,55,101,48,48,99,49,101,53,52,55,49,53,98,55,100,49,101,51]).decode()
+            "client_secret": bytes([50,101,101,52,52,56,49,57,101,57,98,52,53,57,56,56,52,53,49,52,49,48,54,55,98,50,56,49,54,50,49,56,55,52,100,48,100,53,100,55,97,102,57,100,56,102,55,101,48,48,99,49,101,53,52,55,49,53,98,55,100,49,101,51]).decode(),
         }
         try:
-            data = requests.post(
+            resp = requests.post(
                 "https://auth.garena.com/oauth/guest/token/grant",
                 data=payload,
                 headers={
@@ -321,9 +408,11 @@ class APIClient:
                     "User-Agent": "Mozilla/5.0 (Android 9; Mobile; rv:91.0) Gecko/91.0 Firefox/91.0",
                 },
                 timeout=15,
-            ).json()
+            )
+            log_all("auth_guest_token", f"HTTP {resp.status_code} body={resp.text[:250]}")
+            data = resp.json()
             if "access_token" not in data:
-                print("[auth_guest_token] fail:", data)
+                log_all("auth_guest_token", f"FAIL: {data}")
                 return
             self._data.access_token = data["access_token"]
             self._data.open_id = data["open_id"]
@@ -333,17 +422,19 @@ class APIClient:
             self._data.create_time = data.get("create_time")
             self._data.expiry_time = data.get("expiry_time")
         except Exception as e:
-            print("[auth_guest_token]", e)
+            log_all("auth_guest_token", f"EXC: {e}\n{traceback.format_exc()}")
 
     def auth_token_inspect(self, access_token):
         try:
-            data = requests.get(
+            resp = requests.get(
                 "https://auth.garena.com/oauth/token/inspect",
                 params={"token": access_token},
                 timeout=36,
-            ).json()
+            )
+            log_all("auth_token_inspect", f"HTTP {resp.status_code} body={resp.text[:250]}")
+            data = resp.json()
             if "open_id" not in data:
-                raise gayerr("Invalid access token")
+                raise gayerr(f"Invalid access token: {data}")
             self._data.access_token = access_token
             self._data.open_id = data["open_id"]
             self._data.platform = data.get("platform", 0x4)
@@ -351,8 +442,10 @@ class APIClient:
             self._data.main_active_platform = data.get("main_active_platform")
             self._data.create_time = data.get("create_time")
             self._data.expiry_time = data.get("expiry_time")
+            if data.get("device_id") and not self._data.device_id:
+                self._data.device_id = str(data["device_id"])
         except Exception as e:
-            pass
+            log_all("auth_token_inspect", f"EXC: {e}\n{traceback.format_exc()}")
 
     def MajorLogin(self):
         try:
@@ -362,71 +455,66 @@ class APIClient:
             fields = {}
             fields[3] = str(datetime.datetime.now())[:-7]
             fields[4] = "free fire"
-            fields[5] = 1
-            fields[7] = "1.132.15"
-            fields[8] = "Android OS 16 / API-36 (BP2A.250605.031.A3/compiler260821111235)"
+            fields[5] = 4
+            fields[7] = "2.133.21"
+            fields[8] = "Android OS 14 / API-34 (UP1A.231005.007/BDFTUZUH)"
             fields[9] = "Handheld"
-            fields[10] = "VNPT Corp"
-            fields[11] = "WIFI"
-            fields[12] = 2800
-            fields[13] = 1260
-            fields[14] = "403"
-            fields[15] = "ARM64 FP ASIMD AES | 6028 | 8"
-            fields[16] = 11284
-            fields[17] = "Adreno (TM) 735"
-            fields[18] = "OpenGL ES 3.2 V@0762.41 (GIT@f6b5df5188, I29aebc4401, 1758283784) (Date:09/19/25)"
+            fields[10] = "airtel"
+            fields[11] = "CarrierDataNetwork"
+            fields[12] = 1440
+            fields[13] = 3200
+            fields[14] = "425"
+            fields[15] = "ARM64 FP ASIMD AES VMH | 2066 | 10"
+            fields[16] = 3949
+            fields[17] = "Mali-G710"
+            fields[18] = "OpenGL ES 3.2 v1.r38p1-01eac0"
             fields[19] = self._data.device_id
-            fields[20] = "123.27.167.36"
-            fields[21] = "vn"
+            fields[20] = "27.59.99.160"
+            fields[21] = "hi"
             fields[22] = str(self._data.open_id)
             fields[23] = "4"
             fields[24] = "Handheld"
-            fields[25] = "vivo V2352A"
+            fields[25] = "samsung SM-G998B"
             fields[26] = "VN"
             fields[29] = str(self._data.access_token)
             fields[30] = 1
-            fields[41] = "VNPT Corp"
-            fields[42] = "WIFI"
-            fields[57] = "7428b253defc164018c604a1ebbfebdf"
-            fields[60] = 228423
-            fields[61] = 145375
-            fields[62] = 7639
-            fields[63] = 900
-            fields[64] = 145503
-            fields[65] = 228423
-            fields[66] = 145503
-            fields[67] = 228423
-            fields[70] = 2
-            fields[73] = 3
-            fields[74] = "/data/app/~~-y-UIr3gmLEdmMjW2LQb8Q==/com.dts.freefireth--DZnru7704bHkg4HUT_TmA==/lib/arm64"
-            fields[76] = 1
-            fields[77] = "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/~~-y-UIr3gmLEdmMjW2LQb8Q==/com.dts.freefireth--DZnru7704bHkg4HUT_TmA==/base.apk"
-            fields[78] = 3
+            fields[41] = "airtel"
+            fields[42] = "CarrierDataNetwork"
+            fields[57] = "1ac4b80ecf0478a44203bf8fac6120f5"
+            fields[60] = 226646
+            fields[61] = 121360
+            fields[62] = 4402
+            fields[63] = 980
+            fields[64] = 121360
+            fields[65] = 226646
+            fields[66] = 121360
+            fields[67] = 226646
+            fields[73] = 2
+            fields[74] = "/data/app/~~BdftuZUhKyiCERUV7PY6TA==/com.dts.freefiremax-com22605==/lib/arm64"
+            fields[76] = 2
+            fields[77] = "36566d5825a0a999426222a3c5ab5e55|/data/app/~~BdftuZUhKyiCERUV7PY6TA==/com.dts.freefiremax-com70302==/base.apk"
+            fields[78] = 2
             fields[79] = 2
             fields[81] = "64"
-            fields[83] = "2019121229"
+            fields[83] = "2019118527"
             fields[85] = 3
-            fields[86] = "OpenGLES2"
+            fields[86] = "OpenGLES3"
             fields[87] = 8191
             fields[88] = 4
-            fields[90] = "Hà Nội"
-            fields[91] = "01"
-            fields[92] = 6390
-            fields[93] = "android"
-            fields[94] = "KqsHT1CLbxae244E4dTGVqfMNKgyfNgwdom5oUKUVVi5ketwd/fNOTTK7CCFbGyfUhCvdLIJVGPVNaJUo6gmLWB4RQfS+M90qolEywjfzgJysWyD"
-            fields[95] = 110009
-            fields[96] = '{"cur_rate":[60,90,120,144],"support_etc2":false}'
+            fields[92] = 11753
+            fields[93] = "android_max"
+            fields[94] = "6HzIMHpBzSzRdw5SjTXYZjC2ixN1EwRbjvt9Q9KblUozp49+AUHaAr7P"
+            fields[95] = 111207
+            fields[96] = '{"cur_rate":[90,60],"support_etc2":false}'
             fields[97] = 1
-            fields[98] = 1
             fields[99] = "4"
             fields[100] = "4"
             fields[102] = {}
             fields[102][8] = 3771217491960797021
-            fields[103] = 1
-            fields[104] = 61996
+            fields[104] = 6753
             fields[105] = 1
-            fields[106] = "https://dl.gmc.freefiremobile.com/live/ABHotUpdates/|https://core-gmc.freefiremobile.com/live/ABHotUpdates/|dff941d41e6e3a9e76f05ed71fdc8d87"
-            fields[107] = "1.16032533697c9e9e"
+            fields[106] = "https://dl-tata.freefireind.in/live/ABHotUpdates/|https://core-tata.freefireind.in/live/ABHotUpdates/|ac2c27398b1d5d95a4b6b6e04fa94066"
+            fields[107] = "1.1686d744a88f55b9"
 
             payload = AES_CBC128(pb_encode(fields), self.key, self.iv)
             url = "https://loginbp.ppmainecoonghj.com/MajorLogin"
@@ -445,40 +533,42 @@ class APIClient:
                 "Accept-Encoding": "deflate, gzip",
             }
             r = requests.post(url, headers=headers, data=payload, verify=False, timeout=30)
-            print(f"[MajorLogin] HTTP {r.status_code}")
+            log_all("MajorLogin", f"HTTP {r.status_code} len={len(r.content)}")
             if r.status_code != 200:
-                print(f"[MajorLogin] ❌ {r.text[:200]}")
+                log_all("MajorLogin", f"FAIL body={r.text[:300]}")
                 return
 
             raw = r.content
-            print(f"[MajorLogin] RESPONSE LEN: {len(raw)}")
-
             decrypted = None
             try:
                 decrypted = unpad(AES.new(self.key, AES.MODE_CBC, self.iv).decrypt(raw), 16)
-                print(f"[MajorLogin] ✅ Response decrypted OK (len={len(decrypted)})")
+                log_all("MajorLogin", f"Decrypt OK len={len(decrypted)}")
             except Exception as e:
-                print(f"[MajorLogin] ⚠️ Response NOT encrypted: {e}")
+                log_all("MajorLogin", f"Raw response ({e}), len={len(raw)}")
                 decrypted = raw
 
             pb = ProtoBuf(decrypted)
             key_extracted = _as_bytes(pb.EXTRACT_FIELDS([22], mode="bytes"))
             iv_extracted = _as_bytes(pb.EXTRACT_FIELDS([23], mode="bytes"))
+            ts_extracted = _scalar(pb.EXTRACT_FIELDS([21], mode="repeated"))
 
             if (not key_extracted or not iv_extracted) and len(decrypted) > 64:
                 pb2 = ProtoBuf(decrypted[64:])
-                key_extracted = _as_bytes(pb2.EXTRACT_FIELDS([22], mode="bytes"))
-                iv_extracted = _as_bytes(pb2.EXTRACT_FIELDS([23], mode="bytes"))
+                if not key_extracted:
+                    key_extracted = _as_bytes(pb2.EXTRACT_FIELDS([22], mode="bytes"))
+                if not iv_extracted:
+                    iv_extracted = _as_bytes(pb2.EXTRACT_FIELDS([23], mode="bytes"))
+                if not ts_extracted:
+                    ts_extracted = _scalar(pb2.EXTRACT_FIELDS([21], mode="repeated"))
 
-            if key_extracted and iv_extracted:
-                self._data.key = key_extracted
-                self._data.iv = iv_extracted
-                print(f"[MajorLogin] ✅ key={key_extracted.hex()}")
-                print(f"[MajorLogin] ✅ iv ={iv_extracted.hex()}")
+            if key_extracted and iv_extracted and len(key_extracted) >= 16 and len(iv_extracted) >= 16:
+                self._data.key = key_extracted[:16]
+                self._data.iv = iv_extracted[:16]
+                log_all("MajorLogin", f"Session key={self._data.key.hex()} iv={self._data.iv.hex()}")
             else:
                 self._data.key = self.key
                 self._data.iv = self.iv
-                print(f"[MajorLogin] ⚠️ key/iv hardcode")
+                log_all("MajorLogin", f"Fallback key/iv (extracted key={key_extracted!r} iv={iv_extracted!r})")
 
             jwt_bytes = None
             o = 0
@@ -493,9 +583,11 @@ class APIClient:
                 length, after = 0, idx + 1
                 shift = 0
                 while after < len(decrypted):
-                    b = decrypted[after]; after += 1
+                    b = decrypted[after]
+                    after += 1
                     length |= (b & 0x7F) << shift
-                    if not (b & 0x80): break
+                    if not (b & 0x80):
+                        break
                     shift += 7
                 end = after + length
                 if end <= len(decrypted) and decrypted[after:after + 3] == b"eyJ":
@@ -504,110 +596,106 @@ class APIClient:
                 o = idx + 1
 
             if not jwt_bytes:
-                print(f"[MajorLogin] ❌ Không tìm thấy JWT")
+                log_all("MajorLogin", f"FAIL: No JWT found in decrypted={decrypted[:200]!r}")
                 return
 
-            login_token = jwt_bytes.decode('utf-8', 'replace')
+            login_token = jwt_bytes.decode("utf-8", "replace")
             account_id = ""
+            jd = {}
             try:
-                parts = login_token.split('.')
+                parts = login_token.split(".")
                 if len(parts) >= 2:
-                    p = parts[1] + '=' * ((4 - len(parts[1]) % 4) % 4)
+                    p = parts[1] + "=" * ((4 - len(parts[1]) % 4) % 4)
                     jd = json.loads(base64.urlsafe_b64decode(p))
-                    account_id = str(jd.get('account_id', ''))
-            except: pass
+                    account_id = str(jd.get("account_id", ""))
+            except Exception as e:
+                log_all("MajorLogin", f"JWT decode warn: {e}")
 
             self._data.login_token = login_token
             self._data.account_id = account_id
-            self._data.server = "VN"
+            self._data.server = jd.get("lock_region") or "VN"
             self._data.base_url = "https://clientbp.ppmainecoonghj.com"
-            self._data.login_time = int(time.time())
+            self._data.login_time = int(ts_extracted) if ts_extracted else int(time.time())
 
-            print(f"[MajorLogin] ✅ OK account_id={account_id}")
+            log_all("MajorLogin", f"OK account_id={account_id} server={self._data.server} exp={jd.get('exp')}")
         except Exception as e:
-            print("[MajorLogin]", e)
+            log_all("MajorLogin", f"EXC: {e}\n{traceback.format_exc()}")
 
     def GetLoginData(self):
         try:
             if not self._data.login_token:
-                print("[GetLoginData] ❌ login_token rỗng")
+                log_all("GetLoginData", "FAIL: login_token empty")
                 return
 
             fields = {}
             fields[3] = str(datetime.datetime.now())[:-7]
             fields[4] = "free fire"
-            fields[5] = 1
-            fields[7] = "1.132.15"
-            fields[8] = "Android OS 16 / API-36 (BP2A.250605.031.A3/compiler260821111235)"
+            fields[5] = 4
+            fields[7] = "2.133.21"
+            fields[8] = "Android OS 14 / API-34 (UP1A.231005.007/BDFTUZUH)"
             fields[9] = "Handheld"
-            fields[10] = "VNPT Corp"
-            fields[11] = "WIFI"
-            fields[12] = 2800
-            fields[13] = 1260
-            fields[14] = "403"
-            fields[15] = "ARM64 FP ASIMD AES | 6028 | 8"
-            fields[16] = 11284
-            fields[17] = "Adreno (TM) 735"
-            fields[18] = "OpenGL ES 3.2 V@0762.41 (GIT@f6b5df5188, I29aebc4401, 1758283784) (Date:09/19/25)"
+            fields[10] = "airtel"
+            fields[11] = "CarrierDataNetwork"
+            fields[12] = 1440
+            fields[13] = 3200
+            fields[14] = "425"
+            fields[15] = "ARM64 FP ASIMD AES VMH | 2066 | 10"
+            fields[16] = 3949
+            fields[17] = "Mali-G710"
+            fields[18] = "OpenGL ES 3.2 v1.r38p1-01eac0"
             fields[19] = self._data.device_id
-            fields[20] = "123.27.167.36"
-            fields[21] = "vn"
+            fields[20] = "27.59.99.160"
+            fields[21] = "hi"
             fields[22] = str(self._data.open_id)
             fields[23] = "4"
             fields[24] = "Handheld"
-            fields[25] = "vivo V2352A"
+            fields[25] = "samsung SM-G998B"
             fields[26] = "VN"
             fields[29] = str(self._data.access_token)
             fields[30] = 1
-            fields[41] = "VNPT Corp"
-            fields[42] = "WIFI"
-            fields[57] = "7428b253defc164018c604a1ebbfebdf"
-            fields[60] = 228423
-            fields[61] = 145375
-            fields[62] = 7639
-            fields[63] = 900
-            fields[64] = 145503
-            fields[65] = 228423
-            fields[66] = 145503
-            fields[67] = 228423
-            fields[70] = 2
-            fields[73] = 3
-            fields[74] = "/data/app/~~-y-UIr3gmLEdmMjW2LQb8Q==/com.dts.freefireth--DZnru7704bHkg4HUT_TmA==/lib/arm64"
-            fields[76] = 1
-            fields[77] = "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/~~-y-UIr3gmLEdmMjW2LQb8Q==/com.dts.freefireth--DZnru7704bHkg4HUT_TmA==/base.apk"
-            fields[78] = 3
+            fields[41] = "airtel"
+            fields[42] = "CarrierDataNetwork"
+            fields[57] = "1ac4b80ecf0478a44203bf8fac6120f5"
+            fields[60] = 226646
+            fields[61] = 121360
+            fields[62] = 4402
+            fields[63] = 980
+            fields[64] = 121360
+            fields[65] = 226646
+            fields[66] = 121360
+            fields[67] = 226646
+            fields[73] = 2
+            fields[74] = "/data/app/~~BdftuZUhKyiCERUV7PY6TA==/com.dts.freefiremax-com22605==/lib/arm64"
+            fields[76] = 2
+            fields[77] = "36566d5825a0a999426222a3c5ab5e55|/data/app/~~BdftuZUhKyiCERUV7PY6TA==/com.dts.freefiremax-com70302==/base.apk"
+            fields[78] = 2
             fields[79] = 2
             fields[81] = "64"
-            fields[83] = "2019121229"
+            fields[83] = "2019118527"
             fields[85] = 3
-            fields[86] = "OpenGLES2"
+            fields[86] = "OpenGLES3"
             fields[87] = 8191
             fields[88] = 4
-            fields[90] = "Hà Nội"
-            fields[91] = "01"
-            fields[92] = 6390
-            fields[93] = "android"
-            fields[94] = "KqsHT1CLbxae244E4dTGVqfMNKgyfNgwdom5oUKUVVi5ketwd/fNOTTK7CCFbGyfUhCvdLIJVGPVNaJUo6gmLWB4RQfS+M90qolEywjfzgJysWyD"
-            fields[95] = 110009
-            fields[96] = '{"cur_rate":[60,90,120,144],"support_etc2":false}'
+            fields[92] = 11753
+            fields[93] = "android_max"
+            fields[94] = "6HzIMHpBzSzRdw5SjTXYZjC2ixN1EwRbjvt9Q9KblUozp49+AUHaAr7P"
+            fields[95] = 111207
+            fields[96] = '{"cur_rate":[90,60],"support_etc2":false}'
             fields[97] = 1
-            fields[98] = 1
             fields[99] = "4"
             fields[100] = "4"
             fields[102] = {}
             fields[102][8] = 3771217491960797021
-            fields[103] = 1
-            fields[104] = 61996
+            fields[104] = 6753
             fields[105] = 1
-            fields[106] = "https://dl.gmc.freefiremobile.com/live/ABHotUpdates/|https://core-gmc.freefiremobile.com/live/ABHotUpdates/|dff941d41e6e3a9e76f05ed71fdc8d87"
-            fields[107] = "1.16032533697c9e9e"
+            fields[106] = "https://dl-tata.freefireind.in/live/ABHotUpdates/|https://core-tata.freefireind.in/live/ABHotUpdates/|ac2c27398b1d5d95a4b6b6e04fa94066"
+            fields[107] = "1.1686d744a88f55b9"
 
-            key = self.key
-            iv = self.iv
-            print(f"[GetLoginData] key/iv hardcode")
+            base = (self._data.base_url or "https://clientbp.ppmainecoonghj.com").rstrip("/")
+            host = urlparse(base).hostname or "clientbp.ppmainecoonghj.com"
+            url = f"{base}/GetLoginData"
 
-            payload = AES_CBC128(pb_encode(fields), key, iv)
-            url = f"{self._data.base_url}/GetLoginData"
+            payload = AES_CBC128(pb_encode(fields), self.key, self.iv)
             headers = {
                 "X-Unity-Version": "2018.4.12f1",
                 "ReleaseVersion": "OB55",
@@ -615,44 +703,87 @@ class APIClient:
                 "X-GA": "v1 1",
                 "X-GA-SV": str(int(time.time())),
                 "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
-                "Host": "clientbp.ppmainecoonghj.com",
+                "Host": host,
                 "Connection": "Keep-Alive",
                 "Accept-Encoding": "gzip",
                 "Authorization": f"Bearer {self._data.login_token}",
             }
             r = requests.post(url, headers=headers, data=payload, verify=False, timeout=30)
-            print(f"[GetLoginData] HTTP {r.status_code}")
+            log_all("GetLoginData", f"HTTP {r.status_code} (hardcode key) len={len(r.content)}")
+            used_key = self.key
+            used_iv = self.iv
+
             if r.status_code != 200:
-                print(f"[GetLoginData] ❌ body={r.content[:300]!r}")
-                return
+                log_all("GetLoginData", f"Retry with session key/iv; prev body={r.content[:200]!r}")
+                key2 = self._valid_aes_16(self._data.key, self.key)
+                iv2 = self._valid_aes_16(self._data.iv, self.iv)
+                payload2 = AES_CBC128(pb_encode(fields), key2, iv2)
+                headers["X-GA-SV"] = str(int(time.time()))
+                r2 = requests.post(url, headers=headers, data=payload2, verify=False, timeout=30)
+                log_all("GetLoginData", f"Retry HTTP {r2.status_code} len={len(r2.content)}")
+                if r2.status_code != 200:
+                    log_all("GetLoginData", f"FAIL Retry body={r2.content[:200]!r}")
+                    return
+                r = r2
+                used_key = key2
+                used_iv = iv2
+
             raw = r.content
-            try:
-                dec = unpad(AES.new(key, AES.MODE_CBC, iv).decrypt(raw), 16)
-                data = json.loads(protobuf_dec(dec.hex()))
-            except:
-                data = json.loads(protobuf_dec(raw.hex()))
+            data = None
+            for k_try, iv_try, tag in [
+                (used_key, used_iv, "used"),
+                (self.key, self.iv, "hardcode"),
+                (self._valid_aes_16(self._data.key, self.key), self._valid_aes_16(self._data.iv, self.iv), "majorlogin"),
+            ]:
+                try:
+                    dec = unpad(AES.new(k_try, AES.MODE_CBC, iv_try).decrypt(raw), 16)
+                    data = json.loads(protobuf_dec(dec.hex()))
+                    log_all("GetLoginData", f"Decrypt OK ({tag})")
+                    break
+                except Exception:
+                    continue
+
+            if data is None:
+                try:
+                    data = json.loads(protobuf_dec(raw.hex()))
+                    log_all("GetLoginData", "Parse raw OK")
+                except Exception as e:
+                    log_all("GetLoginData", f"FAIL parse: {e}")
+                    return
+
             self.logindata = data
+
             _ts_new = _scalar(data.get("21"))
             if _ts_new:
                 self._data.login_time = int(_ts_new)
-                print(f"[GetLoginData] ✅ login_time update = {_ts_new}")
-            else:
-                print(f"[GetLoginData] ⚠️ login_time giữ nguyên = {self._data.login_time}")
+            elif not self._data.login_time:
+                self._data.login_time = int(time.time())
+
             self._data.guild_id = data.get("20")
             self._data.guild_code = data.get("55")
-            sv = _scalar(data.get("14"))
-            chat = _scalar(data.get("32"))
-            sv = str(sv) if sv else ""
-            chat = str(chat) if chat else ""
-            if len(chat) > 6:
-                self._data.chat_port, self._data.chat_ip = chat[-5:], chat[:-6]
-            if len(sv) > 6:
-                self._data.online_port, self._data.online_ip = sv[-5:], sv[:-6]
-            print(f"[GetLoginData] ✅ OK online={self._data.online_ip}:{self._data.online_port} chat={self._data.chat_ip}:{self._data.chat_port}")
+
+            o_ip, o_port = _parse_ip_port(data.get("14"))
+            c_ip, c_port = _parse_ip_port(data.get("32"))
+            if o_ip and o_port:
+                self._data.online_ip, self._data.online_port = o_ip, o_port
+            if c_ip and c_port:
+                self._data.chat_ip, self._data.chat_port = c_ip, c_port
+
+            log_all(
+                "GetLoginData",
+                f"OK online={self._data.online_ip}:{self._data.online_port} chat={self._data.chat_ip}:{self._data.chat_port} login_time={self._data.login_time}",
+            )
         except Exception as e:
-            print("[GetLoginData]", e)
+            log_all("GetLoginData", f"EXC: {e}\n{traceback.format_exc()}")
 
     def _auth_packet(self, fox=True):
+        if not self._data.login_token:
+            log_all("_auth_packet", "FAIL: login_token empty")
+            return None
+        if not self._data.account_id:
+            log_all("_auth_packet", "FAIL: account_id empty")
+            return None
+
         regions = self.logindata.get("19") or []
         if isinstance(regions, dict):
             regions = [regions]
@@ -663,11 +794,20 @@ class APIClient:
         tok = self._data.login_token
         if isinstance(tok, bytes):
             tok = tok.decode("utf-8", "replace")
-        encrypts = AES_CBC128(str(tok).encode(), self._data.key, self._data.iv)
+
+        k_use = self._valid_aes_16(self._data.key, self.key)
+        iv_use = self._valid_aes_16(self._data.iv, self.iv)
+        self._data.key = k_use
+        self._data.iv = iv_use
+
+        encrypts = AES_CBC128(str(tok).encode(), k_use, iv_use)
         region = int(_scalar(esid(self._data.server)) or 1)
-        aid = int(_scalar(self._data.account_id) or 0)
-        kts = int(_scalar(self._data.login_time) or 0)
-        print(f"[_auth_packet] fox={fox} server={self._data.server} region={region} aid={aid} kts={kts}")
+        aid_raw = _scalar(self._data.account_id)
+        aid = int(aid_raw) if str(aid_raw or "").isdigit() else 0
+
+        kts_raw = _scalar(self._data.login_time)
+        kts = int(kts_raw) if str(kts_raw or "").isdigit() and int(kts_raw) > 0 else int(time.time())
+
         cmd = 1 if fox else (101 + (aid % 50))
         hdr = (
             bytes([cmd & 0xFF, region & 0xFF])
@@ -675,49 +815,58 @@ class APIClient:
             + struct.pack(">I", kts & 0xFFFFFFFF)
         )
         if fox:
-            return hdr + struct.pack(">I", len(encrypts)) + encrypts
-        return hdr + struct.pack(">Q", len(encrypts)) + encrypts
+            pkt = hdr + struct.pack(">I", len(encrypts)) + encrypts
+        else:
+            pkt = hdr + struct.pack(">Q", len(encrypts)) + encrypts
+        log_all(
+            "_auth_packet",
+            f"fox={fox} cmd={cmd} server={self._data.server} region={region} aid={aid} kts={kts} enc_len={len(encrypts)} pkt_len={len(pkt)} hex16={pkt[:16].hex()}",
+        )
+        return pkt
 
-    def TAO_PACKET_XT(self) -> str:
+    def TAO_PACKET_XT(self):
         try:
             return self._auth_packet(True)
         except Exception as e:
-            print(e)
+            log_all("TAO_PACKET_XT", f"EXC: {e}\n{traceback.format_exc()}")
+            return None
 
     def TAO_PACKET_LOBBY(self):
         try:
             return self._auth_packet(False)
         except Exception as e:
-            print(e)
+            log_all("TAO_PACKET_LOBBY", f"EXC: {e}\n{traceback.format_exc()}")
+            return None
 
     def auth(self, access_token, is_emulator=False):
         try:
             self.is_emulator = is_emulator
-            print(f"[auth] Bắt đầu — token={'guest' if ':' in access_token else 'access_token'}")
+            log_all("auth", f"Start mode={'guest' if ':' in access_token else 'access_token'}")
             if ":" in access_token:
-                uid, password = access_token.split(":")
+                uid, password = access_token.split(":", 1)
                 self.auth_guest_token(int(uid), password)
             else:
                 self.auth_token_inspect(access_token)
             if not self._data.access_token:
-                print("[auth] ❌ Không có access_token")
+                log_all("auth", "FAIL: no access_token")
                 return "account not found"
-            print(f"[auth] ✅ open_id={self._data.open_id}")
+            log_all("auth", f"OK open_id={self._data.open_id}")
             self.MajorLogin()
             if not self._data.login_token:
-                print("[auth] ❌ MajorLogin thất bại")
+                log_all("auth", "FAIL: MajorLogin empty login_token")
                 return "account not found"
             self.GetLoginData()
             if not self.logindata:
-                print("[auth] ❌ GetLoginData thất bại")
+                log_all("auth", "FAIL: GetLoginData empty")
                 return "account not found"
             pkt = self.TAO_PACKET_XT()
             if not pkt:
-                print("[auth] ❌ TAO_PACKET_XT rỗng")
+                log_all("auth", "FAIL: TAO_PACKET_XT empty")
                 return "account not found"
             return self._build_api_response(pkt)
         except Exception as e:
-            print("[auth]", e)
+            log_all("auth", f"EXC: {e}\n{traceback.format_exc()}")
+            return "account not found"
 
     def _build_api_response(self, authpacket):
         if not self._data.login_token or not authpacket:
@@ -729,35 +878,42 @@ class APIClient:
             tok = tok.decode("utf-8", "replace")
         data = gringay.tokendecode(tok)
         if self._data.guild_id:
-            guild = {}
-            guild["id"] = self._data.guild_id
-            guild["secret_code"] = self._data.guild_code
+            guild = {
+                "id": self._data.guild_id,
+                "secret_code": self._data.guild_code,
+            }
         else:
             guild = False
-        saddress = {}
-        saddress["chatip"] = self._data.chat_ip
-        saddress["chatport"] = self._data.chat_port
-        saddress["onlineip"] = self._data.online_ip
-        saddress["onlineport"] = self._data.online_port
-        response = {}
-        response["CreateTime"] = gringay.format_timestamp(self._data.create_time)
-        response["ExpiryTime"] = gringay.format_timestamp(self._data.expiry_time)
-        response["UserAuthPacket"] = list(authpacket)
+        saddress = {
+            "chatip": self._data.chat_ip,
+            "chatport": self._data.chat_port,
+            "onlineip": self._data.online_ip,
+            "onlineport": self._data.online_port,
+        }
         lobby_pkt = self.TAO_PACKET_LOBBY()
-        response["UserAuthPacketLobby"] = list(lobby_pkt) if lobby_pkt else list(authpacket)
-        response["UserAuthToken"] = tok
-        response["UserNickName"] = data.get("nickname") if data else None
-        response["UserAccountUID"] = data.get("account_id") if data else None
-        response["LockRegion"] = data.get("lock_region") if data else None
-        response["ClientVersion"] = data.get("client_version") if data else None
-        response["IsEmulator"] = data.get("is_emulator") if data else None
-        response["GuildData"] = guild
-        response["BaseUrl"] = self._data.base_url or ""
-        response["key"] = list(self._data.key)
-        response["iv"] = list(self._data.iv)
-        response["logindata"] = self.logindata
-        response["GameServerAddress"] = saddress
-        response["device_id"] = self._data.device_id
+        response = {
+            "CreateTime": gringay.format_timestamp(self._data.create_time),
+            "ExpiryTime": gringay.format_timestamp(self._data.expiry_time),
+            "UserAuthPacket": list(authpacket),
+            "UserAuthPacketLobby": list(lobby_pkt) if lobby_pkt else list(authpacket),
+            "UserAuthToken": tok,
+            "UserNickName": data.get("nickname") if data else None,
+            "UserAccountUID": data.get("account_id") if data else self._data.account_id,
+            "LockRegion": data.get("lock_region") if data else self._data.server,
+            "ClientVersion": data.get("client_version") if data else self.client_version,
+            "IsEmulator": data.get("is_emulator") if data else self.is_emulator,
+            "GuildData": guild,
+            "BaseUrl": self._data.base_url or "",
+            "key": list(self._data.key),
+            "iv": list(self._data.iv),
+            "logindata": self.logindata,
+            "GameServerAddress": saddress,
+            "device_id": self._data.device_id,
+        }
+        log_all(
+            "_build_api_response",
+            f"READY uid={response['UserAccountUID']} auth_len={len(response['UserAuthPacket'])} lobby_len={len(response['UserAuthPacketLobby'])} online={saddress['onlineip']}:{saddress['onlineport']}",
+        )
         return response
 
 
