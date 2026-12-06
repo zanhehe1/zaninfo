@@ -9,7 +9,7 @@ import string
 import lib
 from lib import *
 from GPackGEN import *
-from ReQAPI import *
+from zandev.ReQAPI import *
 from flask import Flask, jsonify, request 
 from functools import wraps
 temp_tokens = {}
@@ -41,7 +41,7 @@ if os.path.exists(ADMIN_FILE):
     except Exception as e:
         print(f"[ADMIN] Lỗi load: {e}")
 
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "8789398777:AAEYXzABfR7UyMyJ0I-UppHldf9YftQmDgw")
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "8853700916:AAGZCEhh0MYVgKKn6fp_fNaq-OpL2tJizdg")
 lib.init_bot(TELEGRAM_TOKEN)
 bot_tg = lib.bot_tg
 telegram_bot = bot_tg
@@ -646,6 +646,7 @@ class FreeFireTCP:
   self._online_lock = threading.Lock()
   self.stop_actions = threading.Event()
   self.stop_emote = threading.Event()
+  self._uid_callbacks = []    
   self.emoting = False
   self.running = True
   self.target_uid = None
@@ -653,6 +654,7 @@ class FreeFireTCP:
 # ===== STATE CHO /jn + /all s7 =====
   self._last_teamcode = None
   # UID Saver state
+  self.squad_chat_uid = None
   self.uid_saver_active = False
   self.uid_saver_thread = None
   self._last_teamcode_time = 0
@@ -830,126 +832,148 @@ class FreeFireTCP:
                     threading.Thread(target=self.connect39801, daemon=True).start()
                     
  def connect39699(self):
-   gen = self._online_gen
-   if not self.running_event.is_set() or gen != self._online_gen: return
-   if not self._online_lock.acquire(blocking=False):
-       return
-   client = None
-   kicked = False
+  gen = self._online_gen
+  if not self.running_event.is_set() or gen != self._online_gen: return
+  if not self._online_lock.acquire(blocking=False):
+      return
+  client = None
+  kicked = False
+  try:
+      pkt = self.packetAuthLobby or self.packetAuth
+      if not pkt:
+          print("[BOT] Online missing auth packet")
+      else:
+          client = socket.create_connection((self.OnlineIP, int(self.OnlinePort)), timeout=10)
+          client.settimeout(10)
+          client.sendall(pkt)
+          self.sock39699 = client
+          print(f"[BOT] Online OK uid={self.botid} nick={self.nickname} pkt={len(pkt)} {self.OnlineIP}:{self.OnlinePort}")
+          while self.running_event.is_set() and gen == self._online_gen:
+              try:
+                  data = client.recv(4096)
+                  if len(data) == 0:
+                      print("[BOT] Online closed by server")
+                      break
+                  hex_data = data.hex()
+
+                  log(f"[RECV] {hex_data[:8]} len={len(data)}")
+
+                  if hex_data[:2] == "0b":
+                      print(f"[BOT] Server KICK cmd11: {hex_data}")
+                      kicked = True
+                      break
+                  if len(data) <= 20 and hex_data[:2] in ("f2", "f9", "f8", "9c", "bd", "cb", "c0", "c1", "dd"):
+                      try:
+                          client.sendall(data)
+                      except:
+                          pass
+                      continue
+
+                  # ✅ Đưa hết parse + gringay vào thread riêng — main thread KHÔNG block
+                  if hex_data[:4] in ("0500", "0f00", "0600"):
+                      threading.Thread(
+                          target=self._handle_packet_bg,
+                          args=(data, hex_data,),
+                          daemon=True
+                      ).start()
+              except socket.timeout:
+                  continue
+              except Exception as e:
+                  if not self.running_event.is_set() or gen != self._online_gen: break
+                  print(f"[BOT] Online recv error: {e}")
+                  break
+          if kicked and gen == self._online_gen:
+              print(f"[BOT {self.bot_config.get('bot_id')}] Bị KICK - offline 5s + login lại...")
+              try:
+                  self.cleanup()
+                  time.sleep(5)
+                  self.running_event.set()
+                  self.started = False
+                  self.start()
+              except Exception as e:
+                  print(f"[BOT] Lỗi auto-restart: {e}")
+  except Exception as e:
+      print(f"Online connection error: {e}")
+  finally:
+      try:
+          self._online_lock.release()
+      except Exception:
+          pass
+      if client:
+          try: client.close()
+          except Exception as e: pass
+      if self.sock39699 is client:
+          self.sock39699 = None
+      if not kicked and self.running_event.is_set() and gen == self._online_gen:
+          time.sleep(3)
+          if self.running_event.is_set() and gen == self._online_gen:
+              threading.Thread(target=self.connect39699, daemon=True).start()
+
+ def _handle_packet_bg(self, data, hex_data):
    try:
-       pkt = self.packetAuthLobby or self.packetAuth
-       if not pkt:
-           print("[BOT] Online missing auth packet")
-       else:
-           client = socket.create_connection((self.OnlineIP, int(self.OnlinePort)), timeout=10)
-           client.settimeout(10)
-           client.sendall(pkt)
-           self.sock39699 = client
-           print(f"[BOT] Online OK uid={self.botid} nick={self.nickname} pkt={len(pkt)} {self.OnlineIP}:{self.OnlinePort}")
-           while self.running_event.is_set() and gen == self._online_gen:
-               try:
-                   data = client.recv(4096)
-                   if len(data) == 0:
-                       print("[BOT] Online closed by server")
-                       break
-                   hex_data = data.hex()
+       if hex_data[:4] == "0500" and len(data) >= 80:
+           try:
+               decdata = json.loads(protobuf_dec(hex_data[10:]))
+               if isinstance(decdata, dict):
+                   d5 = decdata.get("5", {})
+                   if isinstance(d5, dict):
+                       for rk in ["8", "15", "17", "14", "31", "33", "2", "10", "23", "24"]:
+                           rv = d5.get(rk)
+                           if rv and str(rv).isdigit() and len(str(rv)) >= 15:
+                               self.roomid = str(rv)
+                               log(f"[0500] ✅ room_id={self.roomid} (field 5.{rk})")
+                               break
+                   elif isinstance(d5, list):
+                       for item in d5:
+                           if isinstance(item, dict):
+                               for rk in ["8", "15", "17", "14", "31", "33", "2", "10", "23", "24"]:
+                                   rv = item.get(rk)
+                                   if rv and str(rv).isdigit() and len(str(rv)) >= 15:
+                                       self.roomid = str(rv)
+                                       log(f"[0500] ✅ room_id={self.roomid} (list field 5.{rk})")
+                                       break
+                               if self.roomid:
+                                   break
+           except Exception as e:
+               if not getattr(self, "is_trolling", False):
+                   log(f"[0500] parse err: {e}")
 
-                   log(f"[RECV] {hex_data[:8]} len={len(data)}")
+       if hex_data[:4] == "0f00":
+           try:
+               decdata = json.loads(protobuf_dec(hex_data[10:]))
+               if isinstance(decdata, dict):
+                   self.playerstatus = decdata
+                   d5 = decdata.get("5", {})
+                   if isinstance(d5, dict):
+                       d51 = d5.get("1")
+                       if isinstance(d51, dict):
+                           rid = d51.get("15", None)
+                           if rid: self.roomid = rid
+                           else: self.roomid = None
+           except:
+               pass
 
-                   if hex_data[:4] == "0500" and len(data) >= 80:
-                       try:
-                           decdata = json.loads(protobuf_dec(data.hex()[10:]))
-                           # ✅ FIX: kiểm tra dict trước khi .get()
-                           if isinstance(decdata, dict):
-                               d5 = decdata.get("5", {})
-                               if isinstance(d5, dict):
-                                   for rk in ["8", "15", "17", "14", "31", "33", "2", "10", "23", "24"]:
-                                       rv = d5.get(rk)
-                                       if rv and str(rv).isdigit() and len(str(rv)) >= 15:
-                                           self.roomid = str(rv)
-                                           log(f"[0500] ✅ room_id={self.roomid} (field 5.{rk})")
-                                           break
-                               else:
-                                   log(f"[0500] d5 is {type(d5).__name__}, skip")
-                           else:
-                               log(f"[0500] decdata is {type(decdata).__name__}, skip")
-                       except Exception as e:
-                           log(f"[0500] parse err: {e}")
+       if hex_data[:4] == "0600" and len(data) <= 55:
+           try:
+               res = json.loads(protobuf_dec(hex_data[10:]))
+               if isinstance(res, dict):
+                   d5 = res.get("5")
+                   if isinstance(d5, dict):
+                       uid = d5.get("1")
+                       if uid:
+                           ConfirmFriendRequest(uid, self.token, self.base_url)
+                           messages = """[c][b][C678DD]HI""".format(uid)
+                           self._bot.reply(uid, 2, messages)
+           except:
+               pass
 
-                   if hex_data[:2] == "0b":
-                       print(f"[BOT] Server KICK cmd11: {hex_data}")
-                       kicked = True
-                       break
-                   if len(data) <= 20 and hex_data[:2] in ("f2", "f9", "f8", "9c", "bd", "cb", "c0", "c1", "dd"):
-                       try:
-                           client.sendall(data)
-                       except:
-                           pass
-                       continue
-                   if hex_data[:4] == "0f00":
-                       try:
-                           decdata = json.loads(protobuf_dec(data.hex()[10:]))
-                           if isinstance(decdata, dict):
-                               self.playerstatus = decdata
-                               d5 = decdata.get("5", {})
-                               if isinstance(d5, dict):
-                                   d51 = d5.get("1")
-                                   if isinstance(d51, dict):
-                                       rid = d51.get("15", None)
-                                       if rid: self.roomid = rid
-                                       else: self.roomid = None
-                       except:
-                           pass
-                   if hex_data[:4] == "0600" and len(data) <= 55:
-                       try:
-                           res = json.loads(protobuf_dec(data.hex()[10:]))
-                           if isinstance(res, dict):
-                               d5 = res.get("5")
-                               if isinstance(d5, dict):
-                                   uid = d5.get("1")
-                                   if uid:
-                                       ConfirmFriendRequest(uid, self.token, self.base_url)
-                                       messages = """[c][b][C678DD]HI""".format(uid)
-                                       self._bot.reply(uid, 2, messages)
-                       except:
-                           pass
-                   if hex_data[:4] in ("0500", "0f00", "0600"):
-                       try:
-                           self.gringay(data)
-                       except Exception as e:
-                           print(f"[gringay] err: {e}")
-               except socket.timeout:
-                   continue
-               except Exception as e:
-                   if not self.running_event.is_set() or gen != self._online_gen: break
-                   print(f"[BOT] Online recv error: {e}")
-                   break
-           if kicked and gen == self._online_gen:
-               print(f"[BOT {self.bot_config.get('bot_id')}] Bị KICK - offline 5s + login lại...")
-               try:
-                   self.cleanup()
-                   time.sleep(5)
-                   self.running_event.set()
-                   self.started = False
-                   self.start()
-               except Exception as e:
-                   print(f"[BOT] Lỗi auto-restart: {e}")
-   except Exception as e:
-       print(f"Online connection error: {e}")
-   finally:
        try:
-           self._online_lock.release()
-       except Exception:
-           pass
-       if client:
-           try: client.close()
-           except Exception as e: pass
-       if self.sock39699 is client:
-           self.sock39699 = None
-       if not kicked and self.running_event.is_set() and gen == self._online_gen:
-           time.sleep(3)
-           if self.running_event.is_set() and gen == self._online_gen:
-               threading.Thread(target=self.connect39699, daemon=True).start()
+           self.gringay(data)
+       except Exception as e:
+           if not getattr(self, "is_trolling", False):
+               log(f"[gringay] err: {e}")
+   except Exception:
+       pass
 
  def _uid_saver_loop(self):
     log("[UID-Saver] started — lưu UID liên tục, không kick")
@@ -2843,6 +2867,7 @@ Telegram: @zanxgay""")
          ]
 
          tc = getattr(self, "_last_teamcode", None)
+
          try:
              saved_uids = list(set(int(x) for x in (self.ids or []) if str(x).isdigit()))
          except Exception:
@@ -2866,84 +2891,89 @@ Telegram: @zanxgay""")
              if 10**7 <= u <= 10**11 and u not in full_uids:
                  full_uids.append(u)
 
+         log(f"[ALL S7] tc={tc} saved={len(saved_uids)} full={len(full_uids)}: {full_uids}")
+
          if not full_uids:
-             self._bot.reply(cid, type, "[B][c][FF0000]❌ Không có UID nào trong đội!")
+             self._bot.reply(cid, type,
+                 "[B][c][FF0000]❌ Không có UID nào trong đội!")
              return
 
-         # Tắt scan UID trong lúc múa
-         was_scanning = getattr(self, "uid_saver_active", False)
-         if was_scanning:
-             self._uid_saver_stop()
-         self.is_trolling = False
-         self.rstatus = (0, 0)
-         self.stop_actions.clear()
-
-         self._bot.reply(cid, type,
+         # Reply y hệt /abc
+         self._bot.reply(
+             cid,
+             type,
              "[B][C][FFFFFF]Xin chào!\n"
              "[FFFFFF]Loại lệnh: [00ffb3]ALL S7\n\n"
              "[FFFFFF]TikTok Admin: [00ffff]@itsmyfault.9\n"
-             "[C0C0C0]Developer: @zanxgay")
-         self._bot.reply(cid, type,
-             f"[B][C][00ff00]『 ACTIVE 』 → {len(full_uids)} UID\n"
-             "[ffffff]Telegram: [00fffb]@zanxgay")
+             "[C0C0C0]Developer: @zanxgay"
+         )
 
-         # Build packet trước 1 lần cho từng UID để giảm delay
-         def _build_pkt(target_uid, emote):
+         self._bot.reply(
+             cid,
+             type,
+             f"[B][C][00ff00]『 ACTIVE 』 → {len(full_uids)} UID\n"
+             "[ffffff]Telegram: [00fffb]@zanxgay"
+         )
+
+         # Hàm gửi emote cho 1 UID
+         def _send_emote_to_uid(target_uid, emote):
              try:
+                 pkt = None
                  if getattr(self, "_gen", None) and hasattr(self._gen, "_builder"):
-                     return self._gen._builder([
+                     pkt = self._gen._builder([
                          (0, 5), (1, 21),
                          (2, {1: 804266360, 2: 909000001,
                               5: {1: int(target_uid), 3: int(emote)}}),
                      ])
-             except Exception:
-                 pass
-             try:
-                 return self._bot.play_emote(emote, [int(target_uid)])
-             except Exception:
-                 return None
+                 if not pkt:
+                     pkt = self._bot.play_emote(emote, [int(target_uid)])
+                 if pkt and self.sock39699:
+                     self.sock39699.sendall(pkt)
+             except Exception as e:
+                 log(f"[ALL S7] emote {emote} -> {target_uid} err: {e}")
 
-         def _send_batch(emote):
-             # build sẵn tất cả packet
-             packets = []
-             for u in full_uids:
-                 p = _build_pkt(u, emote)
-                 if p:
-                     packets.append(p)
-             # gửi liên tiếp không sleep
-             for p in packets:
-                 if self.stop_actions.is_set():
-                     return False
-                 try:
-                     self.sock39699.sendall(p)
-                 except Exception:
-                     pass
-             return True
-
+         # MÚA ĐỀU — gửi emote cho tất cả UID cùng lúc
+         self.stop_actions.clear()
+         self.is_trolling = True
          try:
              for emote in s7_emotes:
                  if self.stop_actions.is_set():
                      break
                  if not getattr(self, "sock39699", None):
                      break
-                 if not _send_batch(emote):
-                     break
-                 # delay 5s có thể /stop ngay
-                 self.stop_actions.wait(timeout=5.0)
+
+                 # Gửi emote cho tất cả UID CÙNG LÚC (multi-thread)
+                 threads = []
+                 for u in full_uids:
+                     t = threading.Thread(target=_send_emote_to_uid, args=(u, emote))
+                     t.start()
+                     threads.append(t)
+
+                 # Chờ tất cả gửi xong
+                 for t in threads:
+                     t.join()
+
+                 # Delay 5s giữa các emote (có thể /stop)
+                 for _ in range(50):
+                     if self.stop_actions.is_set():
+                         break
+                     time.sleep(0.1)
 
              if self.stop_actions.is_set():
-                 self._bot.reply(cid, type, "[B][C][ff0000]⏹️ Đã dừng theo yêu cầu!")
-             else:
                  self._bot.reply(cid, type,
+                     "[B][C][ff0000]⏹️ Đã dừng theo yêu cầu!")
+             else:
+                 done_msg = (
                      f"[B][C][FFFFFF]Hoàn Tất ALL S7!\n"
                      f"[FFFFFF]Thể Loại Lệnh: [00ffb3]ALL S7\n\n"
                      f"[FFFFFF]TikTok Admin: [00ffff]@itsmyfault.9\n"
-                     f"[C0C0C0]Đã múa cho {len(full_uids)} UID!")
+                     f"[C0C0C0]Đã múa cho {len(full_uids)} UID!"
+                 )
+                 self._bot.reply(cid, type, done_msg)
          finally:
+             # Không rời đội — chỉ dừng hành động
              self.is_trolling = False
              self.rstatus = (0, 0)
-             if was_scanning:
-                 self._uid_saver_start()
 
      threading.Thread(target=_do_all_s7, daemon=True).start()
      return
@@ -4890,7 +4920,7 @@ Telegram: @zanxgay""")
                    self.ids.extend(extract_uid_fields(data))
                    log(f"[gringay] rstatus4 → ids={len(self.ids)}: {self.ids}")
                except: self.rstatus, self.ids = (0, 0), []
-
+                               
  def _get_player_level(self, target_uid):
    try:
        raw = GetPlayerPersonalShow(int(target_uid), self.token, self.base_url)
@@ -4926,14 +4956,68 @@ Telegram: @zanxgay""")
        return None
 
  def _antibot_watcher_loop(self, notify_fn, target_uid, bot_uid):
-  fail_count = {}
-  start_t = time.time()
+  from concurrent.futures import ThreadPoolExecutor, as_completed
   seen_uids = set()
   if bot_uid:
      seen_uids.add(int(bot_uid))
   if target_uid:
      seen_uids.add(int(target_uid))
-  log("[AntiBot-Watch] started — check level < 10, chạy liên tục")
+  log("[AntiBot-Watch] started — poll self.ids, check song song")
+
+  executor = ThreadPoolExecutor(max_workers=8)
+  pending = []
+  pending_lock = threading.Lock()
+
+  def _add_pending(uids):
+     with pending_lock:
+        added = 0
+        for u in uids:
+           try:
+              ui = int(u)
+           except Exception:
+              continue
+           if ui in seen_uids:
+              continue
+           if bot_uid and ui == bot_uid:
+              continue
+           if target_uid and ui == target_uid:
+              continue
+           seen_uids.add(ui)
+           pending.append(ui)
+           added += 1
+        if added:
+           log(f"[AntiBot-Watch] +{added} UID cần check: {pending[-added:]}")
+
+  def _check_and_kick(u):
+     lv = self._get_player_level(u)
+     if lv is None:
+        log(f"[AntiBot-Watch] uid={u} level=None → bỏ qua")
+        return
+     if lv >= 10:
+        log(f"[AntiBot-Watch] uid={u} level={lv} → bỏ qua")
+        return
+     try:
+        pkt = None
+        if getattr(self, "_gen", None) and hasattr(self._gen, "cutmmdi_zan"):
+           pkt = self._gen.cutmmdi_zan(u)
+        if pkt and self.sock39699:
+           try: self.sock39699.sendall(pkt)
+           except Exception: self.sock39699.send(pkt)
+           time.sleep(0.05)
+           try: self.sock39699.sendall(pkt)
+           except Exception: pass
+        self.antibot_kicked.add(u)
+        log(f"[AntiBot-Watch] KICK uid={u} lv={lv}")
+        try:
+           notify_fn(
+               f"[B][C][FF0000]c[c]on ch[b]ó ng[b]u đòi ph[b]á a[b]nh hả =)))\n"
+               f"[FFFFFF]UID: [FFFF00]{u}\n"
+               f"[FFFFFF]Level: [FF69B4]{lv}\n"
+               f"[AAAAAA]Đã kick khỏi team!")
+        except Exception:
+           pass
+     except Exception as ke:
+        log(f"[AntiBot-Watch] kick fail {u}: {ke}")
 
   try:
      while self.antibot_active:
@@ -4941,64 +5025,32 @@ Telegram: @zanxgay""")
            log("[AntiBot-Watch] dừng: mất socket")
            break
 
+        # ✅ POLL self.ids mỗi 0.5s — thấy UID mới → thêm pending
         try:
-           members = list(set(self.ids or []))
+           cur_ids = list(self.ids or [])
+           if cur_ids:
+              _add_pending(cur_ids)
         except Exception:
-           members = []
+           pass
 
-        for m in members:
-           try:
-              mi = int(m)
-           except Exception:
-              continue
-           if mi in seen_uids: continue
-           if bot_uid and mi == bot_uid:
-              seen_uids.add(mi); continue
-           if target_uid and mi == target_uid:
-              seen_uids.add(mi); continue
+        # Check pending song song
+        batch = []
+        with pending_lock:
+           if pending:
+              batch = pending[:]
+              pending.clear()
 
-           lv = self._get_player_level(mi)
-           if lv is None:
-              cnt = fail_count.get(mi, 0) + 1
-              fail_count[mi] = cnt
-              if cnt >= 3:
-                 log(f"[AntiBot-Watch] uid={mi} API fail 3 lần → bỏ qua")
-                 seen_uids.add(mi)
-              continue
-
-           if lv >= 10:
-              log(f"[AntiBot-Watch] uid={mi} level={lv} → bỏ qua")
-              seen_uids.add(mi)
-              continue
-
-           # Level < 10 → KICK
-           try:
-              pkt = None
-              if getattr(self, "_gen", None) and hasattr(self._gen, "cutmmdi_zan"):
-                 pkt = self._gen.cutmmdi_zan(mi)
-              if pkt:
-                 try: self.sock39699.sendall(pkt)
-                 except Exception: self.sock39699.send(pkt)
-                 time.sleep(0.08)
-                 try: self.sock39699.sendall(pkt)
-                 except Exception: pass
-              seen_uids.add(mi)
-              self.antibot_kicked.add(mi)
-              log(f"[AntiBot-Watch] KICK uid={mi} lv={lv}")
-
+        if batch:
+           futures = {executor.submit(_check_and_kick, u): u for u in batch}
+           for fut in as_completed(futures, timeout=8):
               try:
-                 notify_fn(
-                     f"[B][C][FF0000]c[c]on ch[b]ó ng[b]u đòi ph[b]á a[b]nh hả =)))\n"
-                     f"[FFFFFF]UID: [FFFF00]{mi}\n"
-                     f"[FFFFFF]Level: [FF69B4]{lv}\n"
-                     f"[AAAAAA]Đã kick khỏi team!")
+                 fut.result(timeout=5)
               except Exception:
                  pass
-           except Exception as ke:
-              log(f"[AntiBot-Watch] kick fail {mi}: {ke}")
 
-        time.sleep(0.1)
+        time.sleep(0.5)
   finally:
+     executor.shutdown(wait=False, cancel_futures=True)
      try:
         self.is_trolling = False
         self.is_busy = False
@@ -5017,6 +5069,7 @@ Telegram: @zanxgay""")
      except Exception:
         pass
   log(f"[AntiBot-Watch] stopped. kicked={len(self.antibot_kicked)}")
+  
  def _antibot_stop(self, leave=True):
    self.antibot_active = False
    t = getattr(self, "antibot_thread", None)
