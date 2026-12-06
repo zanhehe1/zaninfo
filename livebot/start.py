@@ -9,7 +9,7 @@ import string
 import lib
 from lib import *
 from GPackGEN import *
-from ReQAPI import *
+from zandev.ReQAPI import *
 from flask import Flask, jsonify, request 
 from functools import wraps
 temp_tokens = {}
@@ -41,7 +41,7 @@ if os.path.exists(ADMIN_FILE):
     except Exception as e:
         print(f"[ADMIN] Lỗi load: {e}")
 
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "8789398777:AAGY5laMIR-rPL_LfH_VVTLIkaZ4TiL0kmY")
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "8853700916:AAGZCEhh0MYVgKKn6fp_fNaq-OpL2tJizdg")
 lib.init_bot(TELEGRAM_TOKEN)
 bot_tg = lib.bot_tg
 telegram_bot = bot_tg
@@ -2860,23 +2860,24 @@ Telegram: @zanxgay""")
 
      def _do_all_s7(cmd_uid=caller_uid):
          s7_emotes = [
-             909049010, 909051003, 909033002, 909041005, 909038010, 909039011, 909040010,
-             909000081, 909000085, 909000063, 909000075, 909033001, 909000090, 909000068,
-             909000098, 909035007, 909037011, 909038012, 909035012, 909042008, 909045001,
-             909054004, 909055007
+             909054004, 909049010, 909051003, 909033002, 909041005,
+             909038010, 909039011, 909040010, 909000081, 909000085,
+             909000063, 909000075, 909033001, 909000090, 909000068,
+             909000098, 909035007, 909037011, 909038012, 909035012,
+             909042008, 909045001, 909055007
          ]
 
          tc = getattr(self, "_last_teamcode", None)
 
          try:
-             saved_uids = list(set(int(x) for x in (self.ids or []) if str(x).isdigit()))
+             saved_uids = list(dict.fromkeys(int(x) for x in (self.ids or []) if str(x).isdigit()))
          except Exception:
              saved_uids = []
 
          if not saved_uids:
              self._bot.reply(cid, type,
                  "[B][c][FF0000]❌ Chưa có UID nào!\n"
-                 "[FFFFFF]Dùng /kick all trước để scan UID\n"
+                 "[FFFFFF]Dùng /jn <teamcode> hoặc /kick all trước để scan UID\n"
                  "[AAAAAA]Rồi /all s7 để múa")
              return
 
@@ -2888,7 +2889,7 @@ Telegram: @zanxgay""")
              if cuid not in full_uids:
                  full_uids.append(cuid)
          for u in saved_uids:
-             if 10**7 <= u <= 10**11 and u not in full_uids:
+             if 10**7 <= u <= 10**11 and u not in full_uids and u not in (1300000081, 1315000007):
                  full_uids.append(u)
 
          log(f"[ALL S7] tc={tc} saved={len(saved_uids)} full={len(full_uids)}: {full_uids}")
@@ -2898,7 +2899,6 @@ Telegram: @zanxgay""")
                  "[B][c][FF0000]❌ Không có UID nào trong đội!")
              return
 
-         # Reply y hệt /abc
          self._bot.reply(
              cid,
              type,
@@ -2915,24 +2915,6 @@ Telegram: @zanxgay""")
              "[ffffff]Telegram: [00fffb]@zanxgay"
          )
 
-         # Hàm gửi emote cho 1 UID
-         def _send_emote_to_uid(target_uid, emote):
-             try:
-                 pkt = None
-                 if getattr(self, "_gen", None) and hasattr(self._gen, "_builder"):
-                     pkt = self._gen._builder([
-                         (0, 5), (1, 21),
-                         (2, {1: 804266360, 2: 909000001,
-                              5: {1: int(target_uid), 3: int(emote)}}),
-                     ])
-                 if not pkt:
-                     pkt = self._bot.play_emote(emote, [int(target_uid)])
-                 if pkt and self.sock39699:
-                     self.sock39699.sendall(pkt)
-             except Exception as e:
-                 log(f"[ALL S7] emote {emote} -> {target_uid} err: {e}")
-
-         # MÚA ĐỀU — gửi emote cho tất cả UID cùng lúc
          self.stop_actions.clear()
          self.is_trolling = True
          try:
@@ -2942,19 +2924,17 @@ Telegram: @zanxgay""")
                  if not getattr(self, "sock39699", None):
                      break
 
-                 # Gửi emote cho tất cả UID CÙNG LÚC (multi-thread)
-                 threads = []
-                 for u in full_uids:
-                     t = threading.Thread(target=_send_emote_to_uid, args=(u, emote))
-                     t.start()
-                     threads.append(t)
+                 try:
+                     pkt = self._bot.play_emote(emote, full_uids)
+                     try:
+                         self.sock39699.sendall(pkt)
+                     except Exception:
+                         self.sock39699.send(pkt)
+                 except Exception as e:
+                     log(f"[ALL S7] emote {emote} err: {e}")
 
-                 # Chờ tất cả gửi xong
-                 for t in threads:
-                     t.join()
-
-                 # Delay 5s giữa các emote (có thể /stop)
-                 for _ in range(50):
+                 # Giữ nhịp ổn định tương tự /abc (6.8s, chỉnh thành 50 nếu muốn nhanh hơn)
+                 for _ in range(68):
                      if self.stop_actions.is_set():
                          break
                      time.sleep(0.1)
@@ -2971,12 +2951,11 @@ Telegram: @zanxgay""")
                  )
                  self._bot.reply(cid, type, done_msg)
          finally:
-             # Không rời đội — chỉ dừng hành động
              self.is_trolling = False
              self.rstatus = (0, 0)
 
      threading.Thread(target=_do_all_s7, daemon=True).start()
-     return
+     return True
 
    elif message.startswith("/dev"):
 
