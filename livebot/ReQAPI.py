@@ -16,6 +16,27 @@ def log_all(tag: str, msg: str):
     print(f"[{ts}][{tag}] {msg}", flush=True)
 
 
+# ==================== TOR CONFIG ====================
+USE_TOR = True
+TOR_PROXY = "socks5h://127.0.0.1:9050"
+TOR_FALLBACK_DIRECT = True
+
+
+def _tor_proxies():
+    return {"http": TOR_PROXY, "https": TOR_PROXY} if USE_TOR else None
+
+
+def _request_with_tor(method: str, url: str, **kwargs):
+    proxies = _tor_proxies()
+    try:
+        return requests.request(method, url, proxies=proxies, **kwargs)
+    except Exception as e:
+        if USE_TOR and TOR_FALLBACK_DIRECT:
+            log_all("tor", f"Tor failed ({e}), fallback direct...")
+            return requests.request(method, url, proxies=None, **kwargs)
+        raise
+
+
 class ProtoBuf:
     def __init__(self, data):
         self.data = data
@@ -305,7 +326,7 @@ class gringay:
 
 
 def storeApps(package):
-    I = requests.get(f"https://play.google.com/store/apps/%s" % package, timeout=15)
+    I = _request_with_tor("GET", f"https://play.google.com/store/apps/%s" % package, timeout=15)
     I = re.search(r'\[\[\["(\d+\.\d+\.\d+)"\]\]', I.text)
     if I:
         return I.group(1)
@@ -320,13 +341,14 @@ def bdversion(ver: str = None):
                 result = play_store_app("com.dts.freefireth", lang="fr", country="fr")
                 ver = result["version"]
             except Exception:
-                ver = "1.132.21"
-        r = requests.get(
+                ver = "1.132.4"
+        r = _request_with_tor(
+            "GET",
             f"https://version.ggwhitehawk.com/live/ver.php?version={ver}&lang=en&device=android&channel=android&appsttore=googleplay&region=ME&whitelist_version=1.3.0&whitelist_sp_version=1.0.0&device_name=google%20G011A&device_CPU=ARMv7%20VFPv3%20NEON%20VMH&device_GPU=Adreno%20(TM)%20640&device_mem=1993",
             verify=False,
-            timeout=10,
+            timeout=15,
         ).json()
-        log_all("bdversion", f"server_url={r.get('server_url')} ver={r.get('latest_release_version')} ip={r.get('client_ip')}")
+        log_all("bdversion", f"server_url={r.get('server_url')} ver={r.get('latest_release_version')}")
         return {
             "server_url": r["server_url"],
             "latest_release_version": r.get("latest_release_version") or "OB55",
@@ -337,7 +359,7 @@ def bdversion(ver: str = None):
         return {
             "server_url": "https://loginbp.ppmainecoonghj.com/",
             "latest_release_version": "OB55",
-            "remote_version": "1.132.21",
+            "remote_version": "1.132.4",
         }
 
 
@@ -365,15 +387,16 @@ class APIClient:
         self.logindata = {}
         detail_vers = bdversion()
         self.is_emulator = False
-        self.language = "hi"
+        self.language = "bn"
         self.base_url = detail_vers["server_url"]
-        self.client_version = "2.133.21"
+        self.client_version = "1.132.4"
         self.release_version = detail_vers.get("latest_release_version") or "OB55"
         self.key = bytes([89, 103, 38, 116, 99, 37, 68, 69, 117, 104, 54, 37, 90, 99, 94, 56])
         self.iv = bytes([54, 111, 121, 90, 68, 114, 50, 50, 69, 51, 121, 99, 104, 106, 77, 37])
-        host_name = urlparse(self.base_url).hostname or "loginbp.ppmainecoonghj.com"
         self.session = requests.Session()
-        self.session.headers.update({
+
+    def _headers(self, host_name: str):
+        h = {
             "User-Agent": "UnityPlayer/2018.4.12f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
             "X-GA": "v1 1",
             "X-GA-SV": str(int(time.time())),
@@ -383,11 +406,79 @@ class APIClient:
             "X-Unity-Version": "2018.4.12f1",
             "Host": host_name,
             "ReleaseVersion": self.release_version,
-        })
+        }
+        return h
 
     def _valid_aes_16(self, val: Any, fallback: bytes) -> bytes:
         b = _as_bytes(val)
         return b if (b is not None and len(b) == 16) else fallback
+
+    def _build_login_fields(self, client_ip: str = "27.59.99.160") -> Dict[int, Any]:
+        if not self._data.device_id:
+            self._data.device_id = "Google|3744f365-78fe-424a-871e-f77a0a095356"
+
+        return {
+            3: datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            4: "free fire",
+            5: 1,
+            7: "1.132.4",
+            8: "Android OS 15 / API-35 (AP3A.240617.008/T.R4T2.24e2a71-650ec)",
+            9: "Handheld",
+            10: "airtel now cirkle",
+            11: "WIFI",
+            12: 1666,
+            13: 750,
+            14: "360",
+            15: "ARM64 FP ASIMD AES | 2000 | 8",
+            16: 7723,
+            17: "Mali-G52 MC2",
+            18: "OpenGL ES 3.2 v1.r49p1-03bet0.19498e0ae1d5dac223383c39a2e58f04",
+            19: str(self._data.device_id),
+            20: str(client_ip),
+            21: "bn",
+            22: str(self._data.open_id),
+            23: "8",
+            24: "Handheld",
+            25: "realme RMX3710",
+            26: "BD",
+            29: str(self._data.access_token),
+            30: 1,
+            41: "airtel now cirkle",
+            42: "WIFI",
+            57: "7428b253defc164018c604a1ebbfebdf",
+            60: 225554,
+            61: 155321,
+            62: 733,
+            64: 155845,
+            65: 225554,
+            66: 155845,
+            67: 225554,
+            73: 2,
+            74: "/data/app/~~ln8dFa29BUuPBtG4A-WwXQ==/com.dts.freefireth-tXx7bnxvKbykwJzwnEHs2Q==/lib/arm64",
+            76: 1,
+            77: "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/~~ln8dFa29BUuPBtG4A-WwXQ==/com.dts.freefireth-tXx7bnxvKbykwJzwnEHs2Q==/base.apk",
+            78: 3,
+            79: 2,
+            81: "64",
+            83: "2019121229",
+            85: 3,
+            86: "OpenGLES2",
+            87: 8191,
+            88: 8,
+            92: 9754,
+            93: "android",
+            94: "KqsHT+PFj/2sTPjf+unI9C5rnnStUzOFVqOADw9TI8tgL2bTnmzrBM/dEzyqy4BtAVua+w9mgLRIMrjXa67/qXm0pz5uQWsxC6sd8Um7OmMNHRmy",
+            95: 111207,
+            96: '{"cur_rate":[60,45,90],"support_etc2":false}',
+            97: 1,
+            99: "4",
+            100: "4",
+            102: bytes.fromhex("4455414f055f5f0336"),
+            104: 52972,
+            105: 1,
+            106: "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|https://core-bs.ggpolarbear.com/live/ABHotUpdates/|ac2c27398b1d5d95a4b6b6e04fa94066",
+            107: "1.7808b26c4b1c200c",
+        }
 
     def auth_guest_token(self, uid, password):
         payload = {
@@ -399,7 +490,8 @@ class APIClient:
             "client_secret": bytes([50,101,101,52,52,56,49,57,101,57,98,52,53,57,56,56,52,53,49,52,49,48,54,55,98,50,56,49,54,50,49,56,55,52,100,48,100,53,100,55,97,102,57,100,56,102,55,101,48,48,99,49,101,53,52,55,49,53,98,55,100,49,101,51]).decode(),
         }
         try:
-            resp = requests.post(
+            resp = _request_with_tor(
+                "POST",
                 "https://auth.garena.com/oauth/guest/token/grant",
                 data=payload,
                 headers={
@@ -407,9 +499,9 @@ class APIClient:
                     "Content-Type": "application/x-www-form-urlencoded",
                     "User-Agent": "Mozilla/5.0 (Android 9; Mobile; rv:91.0) Gecko/91.0 Firefox/91.0",
                 },
-                timeout=15,
+                timeout=36,
             )
-            log_all("auth_guest_token", f"HTTP {resp.status_code} body={resp.text[:250]}")
+            log_all("auth_guest_token", f"HTTP {resp.status_code}")
             data = resp.json()
             if "access_token" not in data:
                 log_all("auth_guest_token", f"FAIL: {data}")
@@ -426,12 +518,13 @@ class APIClient:
 
     def auth_token_inspect(self, access_token):
         try:
-            resp = requests.get(
+            resp = _request_with_tor(
+                "GET",
                 "https://auth.garena.com/oauth/token/inspect",
                 params={"token": access_token},
                 timeout=36,
             )
-            log_all("auth_token_inspect", f"HTTP {resp.status_code} body={resp.text[:250]}")
+            log_all("auth_token_inspect", f"HTTP {resp.status_code}")
             data = resp.json()
             if "open_id" not in data:
                 raise gayerr(f"Invalid access token: {data}")
@@ -449,78 +542,12 @@ class APIClient:
 
     def MajorLogin(self):
         try:
-            if not self._data.device_id:
-                self._data.device_id = f"Google|{uuid.uuid4()}"
-
-            fields = {}
-            fields[3] = str(datetime.datetime.now())[:-7]
-            fields[4] = "free fire"
-            fields[5] = 4
-            fields[7] = "2.133.21"
-            fields[8] = "Android OS 14 / API-34 (UP1A.231005.007/BDFTUZUH)"
-            fields[9] = "Handheld"
-            fields[10] = "airtel"
-            fields[11] = "CarrierDataNetwork"
-            fields[12] = 1440
-            fields[13] = 3200
-            fields[14] = "425"
-            fields[15] = "ARM64 FP ASIMD AES VMH | 2066 | 10"
-            fields[16] = 3949
-            fields[17] = "Mali-G710"
-            fields[18] = "OpenGL ES 3.2 v1.r38p1-01eac0"
-            fields[19] = self._data.device_id
-            fields[20] = "27.59.99.160"
-            fields[21] = "hi"
-            fields[22] = str(self._data.open_id)
-            fields[23] = "4"
-            fields[24] = "Handheld"
-            fields[25] = "samsung SM-G998B"
-            fields[26] = "VN"
-            fields[29] = str(self._data.access_token)
-            fields[30] = 1
-            fields[41] = "airtel"
-            fields[42] = "CarrierDataNetwork"
-            fields[57] = "1ac4b80ecf0478a44203bf8fac6120f5"
-            fields[60] = 226646
-            fields[61] = 121360
-            fields[62] = 4402
-            fields[63] = 980
-            fields[64] = 121360
-            fields[65] = 226646
-            fields[66] = 121360
-            fields[67] = 226646
-            fields[73] = 2
-            fields[74] = "/data/app/~~BdftuZUhKyiCERUV7PY6TA==/com.dts.freefiremax-com22605==/lib/arm64"
-            fields[76] = 2
-            fields[77] = "36566d5825a0a999426222a3c5ab5e55|/data/app/~~BdftuZUhKyiCERUV7PY6TA==/com.dts.freefiremax-com70302==/base.apk"
-            fields[78] = 2
-            fields[79] = 2
-            fields[81] = "64"
-            fields[83] = "2019118527"
-            fields[85] = 3
-            fields[86] = "OpenGLES3"
-            fields[87] = 8191
-            fields[88] = 4
-            fields[92] = 11753
-            fields[93] = "android_max"
-            fields[94] = "6HzIMHpBzSzRdw5SjTXYZjC2ixN1EwRbjvt9Q9KblUozp49+AUHaAr7P"
-            fields[95] = 111207
-            fields[96] = '{"cur_rate":[90,60],"support_etc2":false}'
-            fields[97] = 1
-            fields[99] = "4"
-            fields[100] = "4"
-            fields[102] = {}
-            fields[102][8] = 3771217491960797021
-            fields[104] = 6753
-            fields[105] = 1
-            fields[106] = "https://dl-tata.freefireind.in/live/ABHotUpdates/|https://core-tata.freefireind.in/live/ABHotUpdates/|ac2c27398b1d5d95a4b6b6e04fa94066"
-            fields[107] = "1.1686d744a88f55b9"
-
+            fields = self._build_login_fields()
             payload = AES_CBC128(pb_encode(fields), self.key, self.iv)
             url = "https://loginbp.ppmainecoonghj.com/MajorLogin"
             headers = {
                 "X-Unity-Version": "2018.4.12f1",
-                "ReleaseVersion": "OB55",
+                "ReleaseVersion": self.release_version,
                 "Content-Type": "application/x-www-form-urlencoded",
                 "Authorization": "Bearer",
                 "Accept": "*/*",
@@ -532,13 +559,18 @@ class APIClient:
                 "Connection": "Keep-Alive",
                 "Accept-Encoding": "deflate, gzip",
             }
-            r = requests.post(url, headers=headers, data=payload, verify=False, timeout=30)
+            r = _request_with_tor("POST", url, headers=headers, data=payload, verify=False, timeout=36)
             log_all("MajorLogin", f"HTTP {r.status_code} len={len(r.content)}")
             if r.status_code != 200:
                 log_all("MajorLogin", f"FAIL body={r.text[:300]}")
                 return
 
             raw = r.content
+            if b"Exploiting loopholes" in raw:
+                log_all("MajorLogin", "❌ IP Tor bị flag — Exploiting loopholes")
+                self._data.login_token = None
+                return
+
             decrypted = None
             try:
                 decrypted = unpad(AES.new(self.key, AES.MODE_CBC, self.iv).decrypt(raw), 16)
@@ -613,7 +645,7 @@ class APIClient:
 
             self._data.login_token = login_token
             self._data.account_id = account_id
-            self._data.server = jd.get("lock_region") or "VN"
+            self._data.server = jd.get("lock_region") or "BD"
             self._data.base_url = "https://clientbp.ppmainecoonghj.com"
             self._data.login_time = int(ts_extracted) if ts_extracted else int(time.time())
 
@@ -627,70 +659,7 @@ class APIClient:
                 log_all("GetLoginData", "FAIL: login_token empty")
                 return
 
-            fields = {}
-            fields[3] = str(datetime.datetime.now())[:-7]
-            fields[4] = "free fire"
-            fields[5] = 4
-            fields[7] = "2.133.21"
-            fields[8] = "Android OS 14 / API-34 (UP1A.231005.007/BDFTUZUH)"
-            fields[9] = "Handheld"
-            fields[10] = "airtel"
-            fields[11] = "CarrierDataNetwork"
-            fields[12] = 1440
-            fields[13] = 3200
-            fields[14] = "425"
-            fields[15] = "ARM64 FP ASIMD AES VMH | 2066 | 10"
-            fields[16] = 3949
-            fields[17] = "Mali-G710"
-            fields[18] = "OpenGL ES 3.2 v1.r38p1-01eac0"
-            fields[19] = self._data.device_id
-            fields[20] = "27.59.99.160"
-            fields[21] = "hi"
-            fields[22] = str(self._data.open_id)
-            fields[23] = "4"
-            fields[24] = "Handheld"
-            fields[25] = "samsung SM-G998B"
-            fields[26] = "VN"
-            fields[29] = str(self._data.access_token)
-            fields[30] = 1
-            fields[41] = "airtel"
-            fields[42] = "CarrierDataNetwork"
-            fields[57] = "1ac4b80ecf0478a44203bf8fac6120f5"
-            fields[60] = 226646
-            fields[61] = 121360
-            fields[62] = 4402
-            fields[63] = 980
-            fields[64] = 121360
-            fields[65] = 226646
-            fields[66] = 121360
-            fields[67] = 226646
-            fields[73] = 2
-            fields[74] = "/data/app/~~BdftuZUhKyiCERUV7PY6TA==/com.dts.freefiremax-com22605==/lib/arm64"
-            fields[76] = 2
-            fields[77] = "36566d5825a0a999426222a3c5ab5e55|/data/app/~~BdftuZUhKyiCERUV7PY6TA==/com.dts.freefiremax-com70302==/base.apk"
-            fields[78] = 2
-            fields[79] = 2
-            fields[81] = "64"
-            fields[83] = "2019118527"
-            fields[85] = 3
-            fields[86] = "OpenGLES3"
-            fields[87] = 8191
-            fields[88] = 4
-            fields[92] = 11753
-            fields[93] = "android_max"
-            fields[94] = "6HzIMHpBzSzRdw5SjTXYZjC2ixN1EwRbjvt9Q9KblUozp49+AUHaAr7P"
-            fields[95] = 111207
-            fields[96] = '{"cur_rate":[90,60],"support_etc2":false}'
-            fields[97] = 1
-            fields[99] = "4"
-            fields[100] = "4"
-            fields[102] = {}
-            fields[102][8] = 3771217491960797021
-            fields[104] = 6753
-            fields[105] = 1
-            fields[106] = "https://dl-tata.freefireind.in/live/ABHotUpdates/|https://core-tata.freefireind.in/live/ABHotUpdates/|ac2c27398b1d5d95a4b6b6e04fa94066"
-            fields[107] = "1.1686d744a88f55b9"
-
+            fields = self._build_login_fields()
             base = (self._data.base_url or "https://clientbp.ppmainecoonghj.com").rstrip("/")
             host = urlparse(base).hostname or "clientbp.ppmainecoonghj.com"
             url = f"{base}/GetLoginData"
@@ -698,7 +667,7 @@ class APIClient:
             payload = AES_CBC128(pb_encode(fields), self.key, self.iv)
             headers = {
                 "X-Unity-Version": "2018.4.12f1",
-                "ReleaseVersion": "OB55",
+                "ReleaseVersion": self.release_version,
                 "Content-Type": "application/x-www-form-urlencoded",
                 "X-GA": "v1 1",
                 "X-GA-SV": str(int(time.time())),
@@ -708,7 +677,7 @@ class APIClient:
                 "Accept-Encoding": "gzip",
                 "Authorization": f"Bearer {self._data.login_token}",
             }
-            r = requests.post(url, headers=headers, data=payload, verify=False, timeout=30)
+            r = _request_with_tor("POST", url, headers=headers, data=payload, verify=False, timeout=36)
             log_all("GetLoginData", f"HTTP {r.status_code} (hardcode key) len={len(r.content)}")
             used_key = self.key
             used_iv = self.iv
@@ -719,7 +688,7 @@ class APIClient:
                 iv2 = self._valid_aes_16(self._data.iv, self.iv)
                 payload2 = AES_CBC128(pb_encode(fields), key2, iv2)
                 headers["X-GA-SV"] = str(int(time.time()))
-                r2 = requests.post(url, headers=headers, data=payload2, verify=False, timeout=30)
+                r2 = _request_with_tor("POST", url, headers=headers, data=payload2, verify=False, timeout=36)
                 log_all("GetLoginData", f"Retry HTTP {r2.status_code} len={len(r2.content)}")
                 if r2.status_code != 200:
                     log_all("GetLoginData", f"FAIL Retry body={r2.content[:200]!r}")
@@ -729,6 +698,10 @@ class APIClient:
                 used_iv = iv2
 
             raw = r.content
+            if b"Exploiting loopholes" in raw:
+                log_all("GetLoginData", "❌ IP Tor bị flag — Exploiting loopholes")
+                return
+
             data = None
             for k_try, iv_try, tag in [
                 (used_key, used_iv, "used"),
@@ -841,7 +814,7 @@ class APIClient:
     def auth(self, access_token, is_emulator=False):
         try:
             self.is_emulator = is_emulator
-            log_all("auth", f"Start mode={'guest' if ':' in access_token else 'access_token'}")
+            log_all("auth", f"Start mode={'guest' if ':' in access_token else 'access_token'} USE_TOR={USE_TOR}")
             if ":" in access_token:
                 uid, password = access_token.split(":", 1)
                 self.auth_guest_token(int(uid), password)
@@ -851,10 +824,18 @@ class APIClient:
                 log_all("auth", "FAIL: no access_token")
                 return "account not found"
             log_all("auth", f"OK open_id={self._data.open_id}")
-            self.MajorLogin()
+
+            for attempt in range(3):
+                self.MajorLogin()
+                if self._data.login_token:
+                    break
+                log_all("auth", f"MajorLogin fail lần {attempt+1}/3, retry...")
+                time.sleep(0.5)
+
             if not self._data.login_token:
-                log_all("auth", "FAIL: MajorLogin empty login_token")
+                log_all("auth", "FAIL: MajorLogin empty login_token sau 3 lần")
                 return "account not found"
+
             self.GetLoginData()
             if not self.logindata:
                 log_all("auth", "FAIL: GetLoginData empty")
