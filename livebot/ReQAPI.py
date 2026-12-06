@@ -16,25 +16,9 @@ def log_all(tag: str, msg: str):
     print(f"[{ts}][{tag}] {msg}", flush=True)
 
 
-# ==================== TOR CONFIG ====================
-USE_TOR = True
-TOR_PROXY = "socks5h://127.0.0.1:9050"
-TOR_FALLBACK_DIRECT = True
-
-
-def _tor_proxies():
-    return {"http": TOR_PROXY, "https": TOR_PROXY} if USE_TOR else None
-
-
-def _request_with_tor(method: str, url: str, **kwargs):
-    proxies = _tor_proxies()
-    try:
-        return requests.request(method, url, proxies=proxies, **kwargs)
-    except Exception as e:
-        if USE_TOR and TOR_FALLBACK_DIRECT:
-            log_all("tor", f"Tor failed ({e}), fallback direct...")
-            return requests.request(method, url, proxies=None, **kwargs)
-        raise
+def _request_direct(method: str, url: str, **kwargs):
+    kwargs.pop("proxies", None)
+    return requests.request(method, url, **kwargs)
 
 
 class ProtoBuf:
@@ -326,7 +310,7 @@ class gringay:
 
 
 def storeApps(package):
-    I = _request_with_tor("GET", f"https://play.google.com/store/apps/%s" % package, timeout=15)
+    I = _request_direct("GET", f"https://play.google.com/store/apps/%s" % package, timeout=15)
     I = re.search(r'\[\[\["(\d+\.\d+\.\d+)"\]\]', I.text)
     if I:
         return I.group(1)
@@ -342,7 +326,7 @@ def bdversion(ver: str = None):
                 ver = result["version"]
             except Exception:
                 ver = "1.132.4"
-        r = _request_with_tor(
+        r = _request_direct(
             "GET",
             f"https://version.ggwhitehawk.com/live/ver.php?version={ver}&lang=en&device=android&channel=android&appsttore=googleplay&region=ME&whitelist_version=1.3.0&whitelist_sp_version=1.0.0&device_name=google%20G011A&device_CPU=ARMv7%20VFPv3%20NEON%20VMH&device_GPU=Adreno%20(TM)%20640&device_mem=1993",
             verify=False,
@@ -413,73 +397,6 @@ class APIClient:
         b = _as_bytes(val)
         return b if (b is not None and len(b) == 16) else fallback
 
-    def _build_login_fields(self, client_ip: str = "27.59.99.160") -> Dict[int, Any]:
-        if not self._data.device_id:
-            self._data.device_id = "Google|3744f365-78fe-424a-871e-f77a0a095356"
-
-        return {
-            3: datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            4: "free fire",
-            5: 1,
-            7: "1.132.4",
-            8: "Android OS 15 / API-35 (AP3A.240617.008/T.R4T2.24e2a71-650ec)",
-            9: "Handheld",
-            10: "airtel now cirkle",
-            11: "WIFI",
-            12: 1666,
-            13: 750,
-            14: "360",
-            15: "ARM64 FP ASIMD AES | 2000 | 8",
-            16: 7723,
-            17: "Mali-G52 MC2",
-            18: "OpenGL ES 3.2 v1.r49p1-03bet0.19498e0ae1d5dac223383c39a2e58f04",
-            19: str(self._data.device_id),
-            20: str(client_ip),
-            21: "bn",
-            22: str(self._data.open_id),
-            23: "8",
-            24: "Handheld",
-            25: "realme RMX3710",
-            26: "BD",
-            29: str(self._data.access_token),
-            30: 1,
-            41: "airtel now cirkle",
-            42: "WIFI",
-            57: "7428b253defc164018c604a1ebbfebdf",
-            60: 225554,
-            61: 155321,
-            62: 733,
-            64: 155845,
-            65: 225554,
-            66: 155845,
-            67: 225554,
-            73: 2,
-            74: "/data/app/~~ln8dFa29BUuPBtG4A-WwXQ==/com.dts.freefireth-tXx7bnxvKbykwJzwnEHs2Q==/lib/arm64",
-            76: 1,
-            77: "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/~~ln8dFa29BUuPBtG4A-WwXQ==/com.dts.freefireth-tXx7bnxvKbykwJzwnEHs2Q==/base.apk",
-            78: 3,
-            79: 2,
-            81: "64",
-            83: "2019121229",
-            85: 3,
-            86: "OpenGLES2",
-            87: 8191,
-            88: 8,
-            92: 9754,
-            93: "android",
-            94: "KqsHT+PFj/2sTPjf+unI9C5rnnStUzOFVqOADw9TI8tgL2bTnmzrBM/dEzyqy4BtAVua+w9mgLRIMrjXa67/qXm0pz5uQWsxC6sd8Um7OmMNHRmy",
-            95: 111207,
-            96: '{"cur_rate":[60,45,90],"support_etc2":false}',
-            97: 1,
-            99: "4",
-            100: "4",
-            102: bytes.fromhex("4455414f055f5f0336"),
-            104: 52972,
-            105: 1,
-            106: "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|https://core-bs.ggpolarbear.com/live/ABHotUpdates/|ac2c27398b1d5d95a4b6b6e04fa94066",
-            107: "1.7808b26c4b1c200c",
-        }
-
     def auth_guest_token(self, uid, password):
         payload = {
             "uid": str(uid),
@@ -490,7 +407,7 @@ class APIClient:
             "client_secret": bytes([50,101,101,52,52,56,49,57,101,57,98,52,53,57,56,56,52,53,49,52,49,48,54,55,98,50,56,49,54,50,49,56,55,52,100,48,100,53,100,55,97,102,57,100,56,102,55,101,48,48,99,49,101,53,52,55,49,53,98,55,100,49,101,51]).decode(),
         }
         try:
-            resp = _request_with_tor(
+            resp = _request_direct(
                 "POST",
                 "https://auth.garena.com/oauth/guest/token/grant",
                 data=payload,
@@ -518,7 +435,7 @@ class APIClient:
 
     def auth_token_inspect(self, access_token):
         try:
-            resp = _request_with_tor(
+            resp = _request_direct(
                 "GET",
                 "https://auth.garena.com/oauth/token/inspect",
                 params={"token": access_token},
@@ -542,12 +459,78 @@ class APIClient:
 
     def MajorLogin(self):
         try:
-            fields = self._build_login_fields()
-            payload = AES_CBC128(pb_encode(fields), self.key, self.iv)
+            client_ip = "27.59.99.160"
+            open_id = str(self._data.open_id)
+            access_token = str(self._data.access_token)
+            Fields = {
+                3:  datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                4:  "free fire",
+                5:  1,
+                7:  "1.132.4",
+                8:  "Android OS 15 / API-35 (AP3A.240617.008/T.R4T2.24e2a71-650ec)",
+                9:  "Handheld",
+                10: "airtel now cirkle",
+                11: "WIFI",
+                12: 1666,
+                13: 750,
+                14: "360",
+                15: "ARM64 FP ASIMD AES | 2000 | 8",
+                16: 7723,
+                17: "Mali-G52 MC2",
+                18: "OpenGL ES 3.2 v1.r49p1-03bet0.19498e0ae1d5dac223383c39a2e58f04",
+                19: "Google|3744f365-78fe-424a-871e-f77a0a095356",
+                20: str(client_ip),
+                21: "bn",
+                22: str(open_id),
+                23: "8",
+                24: "Handheld",
+                25: "realme RMX3710",
+                26: "BD",
+                29: str(access_token),
+                30: 1,
+                41: "airtel now cirkle",
+                42: "WIFI",
+                57: "7428b253defc164018c604a1ebbfebdf",
+                60: 225554,
+                61: 155321,
+                62: 733,
+                64: 155845,
+                65: 225554,
+                66: 155845,
+                67: 225554,
+                73: 2,
+                74: "/data/app/~~ln8dFa29BUuPBtG4A-WwXQ==/com.dts.freefireth-tXx7bnxvKbykwJzwnEHs2Q==/lib/arm64",
+                76: 1,
+                77: "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/~~ln8dFa29BUuPBtG4A-WwXQ==/com.dts.freefireth-tXx7bnxvKbykwJzwnEHs2Q==/base.apk",
+                78: 3,
+                79: 2,
+                81: "64",
+                83: "2019121229",
+                85: 3,
+                86: "OpenGLES2",
+                87: 8191,
+                88: 8,
+                92: 9754,
+                93: "android",
+                94: "KqsHT+PFj/2sTPjf+unI9C5rnnStUzOFVqOADw9TI8tgL2bTnmzrBM/dEzyqy4BtAVua+w9mgLRIMrjXa67/qXm0pz5uQWsxC6sd8Um7OmMNHRmy",
+                95: 111207,
+                96: '{"cur_rate":[60,45,90],"support_etc2":false}',
+                97: 1,
+                99: "4",
+                100: "4",
+                102: bytes.fromhex("4455414f055f5f0336"),
+                104: 52972,
+                105: 1,
+                106: "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|https://core-bs.ggpolarbear.com/live/ABHotUpdates/|ac2c27398b1d5d95a4b6b6e04fa94066",
+                107: "1.7808b26c4b1c200c",
+            }
+            self._data.device_id = Fields[19]
+
+            payload = AES_CBC128(pb_encode(Fields), self.key, self.iv)
             url = "https://loginbp.ppmainecoonghj.com/MajorLogin"
             headers = {
                 "X-Unity-Version": "2018.4.12f1",
-                "ReleaseVersion": self.release_version,
+                "ReleaseVersion": "OB55",
                 "Content-Type": "application/x-www-form-urlencoded",
                 "Authorization": "Bearer",
                 "Accept": "*/*",
@@ -559,7 +542,7 @@ class APIClient:
                 "Connection": "Keep-Alive",
                 "Accept-Encoding": "deflate, gzip",
             }
-            r = _request_with_tor("POST", url, headers=headers, data=payload, verify=False, timeout=36)
+            r = _request_direct("POST", url, headers=headers, data=payload, verify=False, timeout=36)
             log_all("MajorLogin", f"HTTP {r.status_code} len={len(r.content)}")
             if r.status_code != 200:
                 log_all("MajorLogin", f"FAIL body={r.text[:300]}")
@@ -567,7 +550,7 @@ class APIClient:
 
             raw = r.content
             if b"Exploiting loopholes" in raw:
-                log_all("MajorLogin", "❌ IP Tor bị flag — Exploiting loopholes")
+                log_all("MajorLogin", "❌ IP bị flag — Exploiting loopholes")
                 self._data.login_token = None
                 return
 
@@ -659,15 +642,80 @@ class APIClient:
                 log_all("GetLoginData", "FAIL: login_token empty")
                 return
 
-            fields = self._build_login_fields()
+            client_ip = "27.59.99.160"
+            open_id = str(self._data.open_id)
+            access_token = str(self._data.access_token)
+            Fields = {
+                3:  datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                4:  "free fire",
+                5:  1,
+                7:  "1.132.4",
+                8:  "Android OS 15 / API-35 (AP3A.240617.008/T.R4T2.24e2a71-650ec)",
+                9:  "Handheld",
+                10: "airtel now cirkle",
+                11: "WIFI",
+                12: 1666,
+                13: 750,
+                14: "360",
+                15: "ARM64 FP ASIMD AES | 2000 | 8",
+                16: 7723,
+                17: "Mali-G52 MC2",
+                18: "OpenGL ES 3.2 v1.r49p1-03bet0.19498e0ae1d5dac223383c39a2e58f04",
+                19: self._data.device_id or "Google|3744f365-78fe-424a-871e-f77a0a095356",
+                20: str(client_ip),
+                21: "bn",
+                22: str(open_id),
+                23: "8",
+                24: "Handheld",
+                25: "realme RMX3710",
+                26: "BD",
+                29: str(access_token),
+                30: 1,
+                41: "airtel now cirkle",
+                42: "WIFI",
+                57: "7428b253defc164018c604a1ebbfebdf",
+                60: 225554,
+                61: 155321,
+                62: 733,
+                64: 155845,
+                65: 225554,
+                66: 155845,
+                67: 225554,
+                73: 2,
+                74: "/data/app/~~ln8dFa29BUuPBtG4A-WwXQ==/com.dts.freefireth-tXx7bnxvKbykwJzwnEHs2Q==/lib/arm64",
+                76: 1,
+                77: "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/~~ln8dFa29BUuPBtG4A-WwXQ==/com.dts.freefireth-tXx7bnxvKbykwJzwnEHs2Q==/base.apk",
+                78: 3,
+                79: 2,
+                81: "64",
+                83: "2019121229",
+                85: 3,
+                86: "OpenGLES2",
+                87: 8191,
+                88: 8,
+                92: 9754,
+                93: "android",
+                94: "KqsHT+PFj/2sTPjf+unI9C5rnnStUzOFVqOADw9TI8tgL2bTnmzrBM/dEzyqy4BtAVua+w9mgLRIMrjXa67/qXm0pz5uQWsxC6sd8Um7OmMNHRmy",
+                95: 111207,
+                96: '{"cur_rate":[60,45,90],"support_etc2":false}',
+                97: 1,
+                99: "4",
+                100: "4",
+                102: bytes.fromhex("4455414f055f5f0336"),
+                104: 52972,
+                105: 1,
+                106: "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|https://core-bs.ggpolarbear.com/live/ABHotUpdates/|ac2c27398b1d5d95a4b6b6e04fa94066",
+                107: "1.7808b26c4b1c200c",
+            }
+
             base = (self._data.base_url or "https://clientbp.ppmainecoonghj.com").rstrip("/")
             host = urlparse(base).hostname or "clientbp.ppmainecoonghj.com"
             url = f"{base}/GetLoginData"
 
-            payload = AES_CBC128(pb_encode(fields), self.key, self.iv)
+            payload = AES_CBC128(pb_encode(Fields), self.key, self.iv)
             headers = {
                 "X-Unity-Version": "2018.4.12f1",
-                "ReleaseVersion": self.release_version,
+                "ReleaseVersion": "OB55",
                 "Content-Type": "application/x-www-form-urlencoded",
                 "X-GA": "v1 1",
                 "X-GA-SV": str(int(time.time())),
@@ -677,7 +725,7 @@ class APIClient:
                 "Accept-Encoding": "gzip",
                 "Authorization": f"Bearer {self._data.login_token}",
             }
-            r = _request_with_tor("POST", url, headers=headers, data=payload, verify=False, timeout=36)
+            r = _request_direct("POST", url, headers=headers, data=payload, verify=False, timeout=36)
             log_all("GetLoginData", f"HTTP {r.status_code} (hardcode key) len={len(r.content)}")
             used_key = self.key
             used_iv = self.iv
@@ -686,9 +734,9 @@ class APIClient:
                 log_all("GetLoginData", f"Retry with session key/iv; prev body={r.content[:200]!r}")
                 key2 = self._valid_aes_16(self._data.key, self.key)
                 iv2 = self._valid_aes_16(self._data.iv, self.iv)
-                payload2 = AES_CBC128(pb_encode(fields), key2, iv2)
+                payload2 = AES_CBC128(pb_encode(Fields), key2, iv2)
                 headers["X-GA-SV"] = str(int(time.time()))
-                r2 = _request_with_tor("POST", url, headers=headers, data=payload2, verify=False, timeout=36)
+                r2 = _request_direct("POST", url, headers=headers, data=payload2, verify=False, timeout=36)
                 log_all("GetLoginData", f"Retry HTTP {r2.status_code} len={len(r2.content)}")
                 if r2.status_code != 200:
                     log_all("GetLoginData", f"FAIL Retry body={r2.content[:200]!r}")
@@ -699,7 +747,7 @@ class APIClient:
 
             raw = r.content
             if b"Exploiting loopholes" in raw:
-                log_all("GetLoginData", "❌ IP Tor bị flag — Exploiting loopholes")
+                log_all("GetLoginData", "❌ IP bị flag — Exploiting loopholes")
                 return
 
             data = None
@@ -814,7 +862,7 @@ class APIClient:
     def auth(self, access_token, is_emulator=False):
         try:
             self.is_emulator = is_emulator
-            log_all("auth", f"Start mode={'guest' if ':' in access_token else 'access_token'} USE_TOR={USE_TOR}")
+            log_all("auth", f"Start mode={'guest' if ':' in access_token else 'access_token'} direct")
             if ":" in access_token:
                 uid, password = access_token.split(":", 1)
                 self.auth_guest_token(int(uid), password)
