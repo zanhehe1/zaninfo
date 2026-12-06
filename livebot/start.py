@@ -9,7 +9,7 @@ import string
 import lib
 from lib import *
 from GPackGEN import *
-from zandev.ReQAPI import *
+from ReQAPI import *
 from flask import Flask, jsonify, request 
 from functools import wraps
 temp_tokens = {}
@@ -41,7 +41,7 @@ if os.path.exists(ADMIN_FILE):
     except Exception as e:
         print(f"[ADMIN] Lỗi load: {e}")
 
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "8853700916:AAGZCEhh0MYVgKKn6fp_fNaq-OpL2tJizdg")
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "8789398777:AAH9gIUCEqwRB3Neuwhty6LGNblNvRXqdBQ")
 lib.init_bot(TELEGRAM_TOKEN)
 bot_tg = lib.bot_tg
 telegram_bot = bot_tg
