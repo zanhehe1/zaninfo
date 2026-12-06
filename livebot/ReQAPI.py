@@ -358,7 +358,7 @@ class APIClient:
             "ReleaseVersion": self.release_version,
         })
 
-        def auth_guest_token(self, uid, password):
+    def auth_guest_token(self, uid, password):
         payload = {
             "uid": str(uid),
             "password": str(password),
@@ -370,7 +370,7 @@ class APIClient:
             ]).decode(),
         }
         try:
-            r = requests.post(
+            data = requests.post(
                 "https://auth.garena.com/oauth/guest/token/grant",
                 data=payload,
                 headers={
@@ -379,11 +379,7 @@ class APIClient:
                     "User-Agent": "Mozilla/5.0 (Android 9; Mobile; rv:91.0) Gecko/91.0 Firefox/91.0",
                 },
                 timeout=15,
-            )
-            print(f"[auth_guest_token] HTTP {r.status_code} | {r.text[:250]}")
-            if r.status_code != 200:
-                return
-            data = r.json()
+            ).json()
             if "access_token" not in data:
                 print("[auth_guest_token] fail:", data)
                 return
@@ -395,7 +391,7 @@ class APIClient:
             self._data.create_time = data.get("create_time")
             self._data.expiry_time = data.get("expiry_time")
         except Exception as e:
-            print("[auth_guest_token] EXC:", e)
+            print("[auth_guest_token]", e)
 
     def auth_token_inspect(self, access_token):
         try:
