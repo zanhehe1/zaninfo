@@ -506,37 +506,73 @@ async def stats_loop(stop_evt):
             return
         except asyncio.TimeoutError: print_stats()
 
+
 async def api_ping_loop(stop_evt):
-    timeout = ClientTimeout(total=20.0)
+    timeout = ClientTimeout(
+        total=30.0,
+        connect=10.0,
+        sock_connect=10.0,
+        sock_read=20.0
+    )
+
     async with ClientSession(timeout=timeout) as session:
         while not stop_evt.is_set():
+            started = time.monotonic()
+
             try:
-                async with session.get(API_PING_URL) as resp:
-                    status = resp.status
-                    body = await resp.text()
-                    preview = body[:180].replace("\n", " ")
-                    if 200 <= status < 300:
+                async with session.get(
+                    API_PING_URL,
+                    allow_redirects=True
+                ) as resp:
+                    elapsed = (time.monotonic() - started) * 1000
+
+                    await resp.read()
+
+                    if 200 <= resp.status < 300:
                         termux_print(
-                            f"{C.GRAY}{ts()}{C.RESET} {C.CYAN}[API]{C.RESET} GET {API_PING_URL} → {C.GREEN}{status}{C.RESET} {preview}",
-                            tag="API", level="ok"
+                            f"{C.GRAY}{ts()}{C.RESET} "
+                            f"{C.CYAN}[API]{C.RESET} "
+                            f"GET {API_PING_URL} → "
+                            f"{C.GREEN}{resp.status}{C.RESET} "
+                            f"({elapsed:.0f}ms)",
+                            tag="API",
+                            level="ok"
                         )
                     else:
                         termux_print(
-                            f"{C.GRAY}{ts()}{C.RESET} {C.YELLOW}[API]{C.RESET} GET {API_PING_URL} → {C.YELLOW}{status}{C.RESET}",
-                            tag="API", level="warn"
+                            f"{C.YELLOW}[API] HTTP {resp.status} "
+                            f"({elapsed:.0f}ms){C.RESET}",
+                            tag="API",
+                            level="warn"
                         )
+
             except asyncio.CancelledError:
                 return
+
+            except asyncio.TimeoutError:
+                termux_print(
+                    f"{C.RED}[API] Timeout 30s: "
+                    f"{API_PING_URL}{C.RESET}",
+                    tag="API",
+                    level="err"
+                )
+
             except Exception as e:
                 termux_print(
-                    f"{C.GRAY}{ts()}{C.RESET} {C.RED}[API]{C.RESET} GET {API_PING_URL} err: {type(e).__name__}: {e}",
-                    tag="API", level="err"
+                    f"{C.RED}[API] {type(e).__name__}: {e}{C.RESET}",
+                    tag="API",
+                    level="err"
                 )
 
             try:
-                await asyncio.wait_for(stop_evt.wait(), timeout=API_PING_INTERVAL)
+                await asyncio.wait_for(
+                    stop_evt.wait(),
+                    timeout=API_PING_INTERVAL
+                )
                 return
-            except asyncio.TimeoutError: pass
+            except asyncio.TimeoutError:
+                pass
+
 
 async def file_watcher(accounts_ref, spawn_worker, login_sem, stop_evt):
     known_uids = set()
