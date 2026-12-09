@@ -1,7 +1,7 @@
 [CHAT]
 [b][c][FF0000]CHA GAR[c]ENA XIN THÔNG BÁO !
 
-[b][c][FFFF00] ai gặp được tin nhắn này thì ib tui nhận 200 li[b]ke free nè.
+[b][c][FFFF00] ai gặp được tin nhắn này thì ib tui  nhận 200 li[b]ke free nè.
 
 [b][c][0000FF] lưu ý: chỉ khi đã fl tik tui mới rep,  không fl = không rep !
 
