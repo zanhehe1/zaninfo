@@ -1,0 +1,90 @@
+{
+  "bots": [
+    {
+      "bot_id": 1,
+      "auth_bot_login": {
+        "access_token": "8545048335:DD21BE82F6061E59E978BFE0FEE522355779702EC0C8F938D49A95374E2A1D87"
+      },
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-25 06:12:53"
+        },
+        {
+          "uid": 474175784,
+          "expire": "2026-12-16 06:09:47"
+        }
+      ],
+      "active-clan": true,
+      "botid": 19375962184,
+      "nickname": "shop thu đỗ_"
+    },
+    {
+      "bot_id": 2,
+      "auth_bot_login": {
+        "access_token": "8535405081:84D6ED00637D515A3DAF0270BB96115F278A46A2472A83DD7385B48CA826250B"
+      },
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-25 06:11:30"
+        },
+        {
+          "uid": 210792164,
+          "expire": "2026-12-14 06:12:45"
+        }
+      ],
+      "active-clan": true,
+      "botid": 19349669887,
+      "nickname": "hà anh tuấn@"
+    },
+    {
+      "bot_id": 3,
+      "auth_bot_login": {
+        "access_token": "8527417358:730877E9B2FA8060EBA743EB7431C8F5EF3FDDD9C723E6EE9297ABC210D9BCED"
+      },
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-25 06:12:12"
+        },
+        {
+          "uid": 414737171,
+          "expire": "2027-03-03 06:12:17"
+        }
+      ],
+      "active-clan": true,
+      "botid": 19327675793,
+      "nickname": "bin ngố@"
+    },
+    {
+      "bot_id": 4,
+      "auth_bot_login": {
+        "access_token": "8536007030:1742B2E6F2FAA3FFB03B5168DBC2F1AE4FD38F461C8AE60532DFFF0B1A284D0A"
+      },
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-25 06:15:13"
+        },
+        {
+          "uid": 43972663,
+          "expire": "2027-03-07 06:14:11"
+        }
+      ],
+      "active-clan": true,
+      "botid": 19351519383,
+      "nickname": "bin؝؝؝."
+    },
+    {
+      "bot_id": 5,
+      "auth_bot_login": {
+        "access_token": "8536572174:CF02432B53F248BF7A5DD348D600636B5D8D70AC1387EB51A2923FB7C72465AE"
+      },
+      "access_bot": [],
+      "active-clan": true,
+      "botid": 19353462698,
+      "nickname": "bi w bắp"
+    }
+  ]
+}
