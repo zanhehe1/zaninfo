@@ -1,49 +1,575 @@
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BOT Control Panel</title>
+  <title>ZANX // BOT Telemetry & Fleet Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #090d1a; --surface: #11182c; --border: #243256;
-      --text: #eef2ff; --muted: #8b9dc3;
-      --green: #22c55e; --red: #ef4444; --cyan: #38bdf8; --amber: #f59e0b;
+      --bg: #070b14;
+      --bg-elevated: #0d1322;
+      --surface: rgba(15, 23, 42, 0.78);
+      --surface-solid: #111a2e;
+      --surface-hover: #17223b;
+      --border: rgba(148, 163, 184, 0.14);
+      --border-strong: rgba(56, 189, 248, 0.28);
+      --text: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --green: #10b981;
+      --green-soft: rgba(16, 185, 129, 0.14);
+      --red: #f43f5e;
+      --red-soft: rgba(244, 63, 94, 0.14);
+      --cyan: #38bdf8;
+      --cyan-soft: rgba(56, 189, 248, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --violet: #a855f7;
+      --violet-soft: rgba(168, 85, 247, 0.14);
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 20px 45px -15px rgba(0, 0, 0, 0.65);
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px 15px; }
-    .wrap { max-width: 1000px; margin: 0 auto; }
-    
-    .topbar { display: flex; justify-content: space-between; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 15px 20px; margin-bottom: 15px; }
-    .brand h1 { font-size: 20px; }
-    .brand p { color: var(--muted); font-size: 12px; margin-top: 5px; }
-    .status-pill { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 20px; background: rgba(34, 197, 94, 0.15); color: var(--green); font-size: 13px; font-weight: bold; border: 1px solid rgba(34, 197, 94, 0.3); }
-    .dot { width: 8px; height: 8px; background: var(--green); border-radius: 50%; animation: blink 1.5s infinite; }
-    @keyframes blink { 50% { opacity: 0.3; } }
 
-    .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 15px; }
-    @media (max-width: 768px) { .stats-grid { grid-template-columns: 1fr 1fr; } }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 15px; }
-    .card-label { font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: bold; }
-    .card-value { font-size: 26px; font-weight: bold; margin-top: 8px; }
-    .c-cyan { color: var(--cyan); } .c-green { color: var(--green); } .c-red { color: var(--red); } .c-amber { color: var(--amber); }
-    .card-sub { font-size: 11px; color: var(--muted); margin-top: 5px; }
+    body {
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(56, 189, 248, 0.11), transparent 36%),
+        radial-gradient(circle at 88% 8%, rgba(168, 85, 247, 0.1), transparent 38%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 36px;
+      line-height: 1.45;
+    }
 
-    .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; height: 500px; margin-bottom: 15px; }
-    .panel-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border-bottom: 1px solid var(--border); font-weight: bold; font-size: 14px; }
-    .toolbar { display: flex; gap: 8px; }
-    .btn { background: #1a2540; border: 1px solid var(--border); color: white; padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; }
-    .btn:hover { background: #243256; }
-    .btn.active { background: rgba(56, 189, 248, 0.2); border-color: var(--cyan); color: var(--cyan); }
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+    }
 
-    .terminal { flex: 1; overflow-y: auto; padding: 12px; background: #05070f; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.6; }
-    
-    .log-line { display: flex; gap: 8px; margin-bottom: 4px; word-break: break-all; }
+    .wrap {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 22px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(168, 85, 247, 0.22));
+      border: 1px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      color: var(--cyan);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+    }
+
+    .brand h1 {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand p {
+      color: var(--text-secondary);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .meta-chip {
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-size: 12.5px;
+      font-weight: 600;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      transition: all 0.2s ease;
+    }
+
+    .status-pill.offline {
+      background: var(--red-soft);
+      color: var(--red);
+      border-color: rgba(244, 63, 94, 0.35);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 10px currentColor;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 1024px) {
+      .kpi-grid, .action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 560px) {
+      .kpi-grid, .action-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 17px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .card:hover {
+      border-color: rgba(148, 163, 184, 0.28);
+      transform: translateY(-1px);
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    .tag-pill {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .pill-ok { background: var(--green-soft); color: var(--green); }
+    .pill-err { background: var(--red-soft); color: var(--red); }
+    .pill-info { background: var(--cyan-soft); color: var(--cyan); }
+    .pill-warn { background: var(--amber-soft); color: var(--amber); }
+
+    .card-value {
+      font-size: 28px;
+      font-weight: 700;
+      margin-top: 8px;
+      letter-spacing: -0.02em;
+    }
+
+    .c-cyan { color: var(--cyan); }
+    .c-green { color: var(--green); }
+    .c-red { color: var(--red); }
+    .c-amber { color: var(--amber); }
+    .c-violet { color: #c084fc; }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Test Chat Bar */
+    .test-chat-bar {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+
+    .test-chat-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .test-chat-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .test-chat-badge {
+      font-size: 11.5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--cyan-soft);
+      color: var(--cyan);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .test-chat-form {
+      display: grid;
+      grid-template-columns: 220px 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    @media (max-width: 768px) {
+      .test-chat-form {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .test-chat-btn {
+      padding: 8px 15px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .test-chat-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .test-chat-result {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: rgba(5, 7, 14, 0.75);
+      word-break: break-word;
+    }
+
+    .test-chat-result.ok {
+      border-color: rgba(16, 185, 129, 0.4);
+      color: var(--green);
+      background: var(--green-soft);
+    }
+
+    .test-chat-result.err {
+      border-color: rgba(244, 63, 94, 0.4);
+      color: var(--red);
+      background: var(--red-soft);
+    }
+
+    /* Active Codes Strip */
+    .codes-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 11px 16px;
+      margin-bottom: 16px;
+      font-size: 12.5px;
+    }
+
+    .codes-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      align-items: center;
+    }
+
+    .code-chip {
+      background: var(--violet-soft);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      color: #e9d5ff;
+      padding: 3px 9px;
+      border-radius: 7px;
+      font-size: 12px;
+    }
+
+    /* Main Workspace Grid */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1080px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      height: 540px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.55);
+    }
+
+    .panel-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .count-badge {
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .btn, .input-search {
+      background: var(--surface-solid);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-family: inherit;
+      transition: all 0.15s ease;
+    }
+
+    .btn {
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .btn:hover {
+      background: var(--surface-hover);
+      border-color: rgba(148, 163, 184, 0.32);
+    }
+
+    .btn.active {
+      background: var(--cyan-soft);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    .input-search {
+      min-width: 150px;
+      outline: none;
+    }
+
+    .input-search:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+    }
+
+    /* Bot Roster Table */
+    .roster-wrap {
+      flex: 1;
+      overflow: auto;
+    }
+
+    table.bot-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    table.bot-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #0b1120;
+      color: var(--text-secondary);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    table.bot-table tbody tr {
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      transition: background 0.12s ease;
+    }
+
+    table.bot-table tbody tr:hover {
+      background: rgba(30, 41, 59, 0.45);
+    }
+
+    table.bot-table td {
+      padding: 9px 12px;
+      white-space: nowrap;
+      vertical-align: middle;
+    }
+
+    .bot-state {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .st-online { background: var(--green-soft); color: var(--green); }
+    .st-busy { background: var(--amber-soft); color: var(--amber); }
+    .st-offline { background: var(--red-soft); color: var(--red); }
+
+    .chan-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    .chan-on { background: var(--green); }
+    .chan-off { background: var(--text-muted); opacity: 0.5; }
+
+    .leader-badge {
+      background: var(--violet-soft);
+      color: #d8b4fe;
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .empty-state {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    /* Terminal */
+    .terminal {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      background: #04070e;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .log-line {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 3px;
+      word-break: break-word;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .log-line:hover {
+      background: rgba(255, 255, 255, 0.025);
+    }
+
     .log-time { color: #64748b; flex: 0 0 auto; }
-    .log-tag { font-weight: bold; flex: 0 0 auto; }
+    .log-tag { font-weight: 600; flex: 0 0 auto; }
     .log-msg { color: #cbd5e1; flex: 1 1 auto; }
-    
+
     .lvl-ok .log-tag, .lvl-ok .log-msg { color: var(--green); }
     .lvl-err .log-tag, .lvl-err .log-msg { color: var(--red); }
     .lvl-info .log-tag { color: var(--cyan); }
@@ -53,95 +579,239 @@
 </head>
 <body>
   <div class="wrap">
-    <div class="topbar">
-      <div class="brand">
-        <h1>BOT Control Panel</h1>
-        <p>Tự động cập nhật mỗi 3 giây</p>
-      </div>
-      <div class="status-pill" id="status-pill">
-        <span class="dot"></span>
-        <span id="status-text">Đang kết nối...</span>
-      </div>
-    </div>
-
-    <div class="stats-grid">
-      <div class="card">
-        <div class="card-label">Bot Đang Chạy</div>
-        <div class="card-value c-cyan" id="bot-online">0</div>
-        <div class="card-sub">Leaders: <span id="leaders">0</span></div>
-      </div>
-      <div class="card">
-        <div class="card-label">Đã Join Code</div>
-        <div class="card-value c-green" id="join-success">0</div>
-        <div class="card-sub">Tỉ lệ: <span id="join-rate">0.0%</span></div>
-      </div>
-      <div class="card">
-        <div class="card-label">Code Failed</div>
-        <div class="card-value c-red" id="join-fail">0</div>
-        <div class="card-sub">Tổng thử: <span id="join-attempts">0</span></div>
-      </div>
-      <div class="card">
-        <div class="card-label">Thời Gian Chạy</div>
-        <div class="card-value c-amber" id="uptime">00:00:00</div>
-        <div class="card-sub">Gen: <span id="gen">0</span></div>
-      </div>
-    </div>
-
-    <div class="panel">
-      <div class="panel-header">
-        <span>LIVE TERMINAL</span>
-        <div class="toolbar">
-          <button class="btn active" id="btn-autoscroll">Auto-scroll: ON</button>
-          <button class="btn" id="btn-copy-log">Copy Log</button>
-          <button class="btn" id="btn-clear-log">Xóa màn hình</button>
+    <header class="topbar">
+      <div class="brand-row">
+        <div class="brand-badge mono">ZX</div>
+        <div class="brand">
+          <h1>BOT Control Panel <span class="tag-pill pill-info mono">v2.4</span></h1>
+          <p>Giám sát đội bot, trạng thái chat/ghost và log trực tiếp · Cập nhật mỗi 2s</p>
         </div>
       </div>
-      <div class="terminal" id="term-body">
-        <div class="log-line"><span class="log-time">[--:--:--]</span><span class="log-tag">[SYS]</span><span class="log-msg">Đang chờ log từ máy chủ...</span></div>
+      <div class="topbar-right">
+        <div class="meta-chip mono" id="last-sync">Sync: --:--:--</div>
+        <div class="status-pill" id="status-pill">
+          <span class="dot"></span>
+          <span id="status-text">Đang kết nối...</span>
+        </div>
       </div>
-    </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="card">
+        <div class="card-top">
+          <span class="card-label">Bot Đang Chạy</span>
+          <span class="tag-pill pill-info mono" id="chat-ready-badge">Chat: 0</span>
+        </div>
+        <div class="card-value c-cyan mono" id="bot-online">0</div>
+        <div class="card-sub">
+          <span>Rảnh: <strong id="idle-bots" class="mono">0</strong> · Bận: <strong id="busy-bots" class="mono">0</strong></span>
+          <span>Leaders: <strong id="leaders" class="mono">0</strong></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <span class="card-label">Đã Join Code</span>
+          <span class="tag-pill pill-ok mono" id="join-rate">0.0%</span>
+        </div>
+        <div class="card-value c-green mono" id="join-success">0</div>
+        <div class="card-sub">
+          <span>Tổng thử: <strong id="join-attempts" class="mono">0</strong></span>
+          <span>Gen: <strong id="gen" class="mono">0</strong></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <span class="card-label">Code Failed</span>
+          <span class="tag-pill pill-err mono">MISS</span>
+        </div>
+        <div class="card-value c-red mono" id="join-fail">0</div>
+        <div class="card-sub">
+          <span>Dò mã: <strong class="mono">xxxxx[suffix]</strong></span>
+          <span>1 / 100,000</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <span class="card-label">Thời Gian Chạy</span>
+          <span class="tag-pill pill-warn mono">UPTIME</span>
+        </div>
+        <div class="card-value c-amber mono" id="uptime">00:00:00</div>
+        <div class="card-sub">
+          <span>Tự động làm mới</span>
+          <span class="mono">2000ms</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="action-grid">
+      <div class="card">
+        <div class="card-top">
+          <span class="card-label">Chat Sent</span>
+          <span class="tag-pill pill-ok mono">OK</span>
+        </div>
+        <div class="card-value c-green mono" id="spam-sent">0</div>
+        <div class="card-sub">
+          <span>Gửi tin nhắn squad thành công</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <span class="card-label">Chat Failed</span>
+          <span class="tag-pill pill-err mono">FAIL</span>
+        </div>
+        <div class="card-value c-red mono" id="chat-failed">0</div>
+        <div class="card-sub">
+          <span>Gửi chat thất bại / mất kênh</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <span class="card-label">Ghost Sent</span>
+          <span class="tag-pill pill-info mono">OK</span>
+        </div>
+        <div class="card-value c-cyan mono" id="ghost-sent">0</div>
+        <div class="card-sub">
+          <span>Gửi ghost thành công</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-top">
+          <span class="card-label">Ghost Failed</span>
+          <span class="tag-pill pill-warn mono">FAIL</span>
+        </div>
+        <div class="card-value c-amber mono" id="ghost-failed">0</div>
+        <div class="card-sub">
+          <span>Gửi ghost thất bại / thiếu mã</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="test-chat-bar">
+      <div class="test-chat-head">
+        <div>
+          <div class="panel-title">
+            <span>THỬ NGHIỆM TEST CHAT</span>
+            <span class="tag-pill pill-info mono">AUTO FREE BOT</span>
+          </div>
+          <p class="test-chat-sub">Nhập teamcode — hệ thống tự chọn 1 bot đang rảnh vào team, gửi tin nhắn chat rồi thoát</p>
+        </div>
+        <span class="mono test-chat-badge" id="test-chat-status">Sẵn sàng</span>
+      </div>
+      <form class="test-chat-form" id="test-chat-form">
+        <input type="text" inputmode="numeric" class="input-search mono test-chat-code" id="test-chat-tc" placeholder="Nhập TeamCode (vd: 1234567)..." required />
+        <input type="text" class="input-search test-chat-msg" id="test-chat-msg" placeholder="Nội dung test chat (để trống sẽ dùng nội dung mặc định trong config)..." />
+        <button type="submit" class="btn active test-chat-btn" id="btn-test-chat">Gửi Test Chat</button>
+      </form>
+      <div class="test-chat-result mono" id="test-chat-result" style="display: none;"></div>
+    </section>
+
+    <section class="codes-bar">
+      <div class="codes-list" id="active-codes">
+        <span style="color: var(--text-secondary); font-weight: 600;">Active Codes:</span>
+        <span class="mono" style="color: var(--text-muted);">Chưa có code</span>
+      </div>
+      <div class="mono" style="color: var(--text-secondary); font-size: 12px;" id="bot-filter-summary">
+        Hiển thị: 0 bot
+      </div>
+    </section>
+
+    <main class="workspace">
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>DANH SÁCH BOT</span>
+            <span class="count-badge mono" id="bot-count-badge">0</span>
+          </div>
+          <div class="toolbar">
+            <input type="text" class="input-search mono" id="bot-search" placeholder="Tìm nick / UID..." />
+            <button class="btn active" data-bot-filter="all">Tất cả</button>
+            <button class="btn" data-bot-filter="online">Rảnh</button>
+            <button class="btn" data-bot-filter="busy">Đang bận</button>
+            <button class="btn" data-bot-filter="leader">Leader</button>
+          </div>
+        </div>
+        <div class="roster-wrap">
+          <table class="bot-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Nickname / UID</th>
+                <th>Khu vực</th>
+                <th>Kênh</th>
+                <th>Trạng thái</th>
+                <th>Vai trò</th>
+              </tr>
+            </thead>
+            <tbody id="bot-tbody">
+              <tr><td colspan="6" class="empty-state">Đang tải danh sách bot...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <span>LIVE TERMINAL</span>
+            <span class="count-badge mono" id="log-count-badge">0</span>
+          </div>
+          <div class="toolbar">
+            <button class="btn active" id="btn-autoscroll">Auto-scroll: ON</button>
+            <button class="btn" id="btn-copy-log">Copy</button>
+            <button class="btn" id="btn-clear-log">Xóa</button>
+          </div>
+        </div>
+        <div class="terminal" id="term-body">
+          <div class="log-line"><span class="log-time">[--:--:--]</span><span class="log-tag">[SYS]</span><span class="log-msg">Đang chờ log từ máy chủ...</span></div>
+        </div>
+      </section>
+    </main>
   </div>
 
   <script>
     let allLogs = [];
+    let allBots = [];
     let autoScroll = true;
     let clearedBeforeId = 0;
+    let botFilter = "all";
+    let botSearch = "";
 
-    // Uptime chạy độc lập với API polling
     let uptimeBaseSeconds = 0;
     let uptimeStartTime = Date.now();
 
     const termBody = document.getElementById("term-body");
+    const botTbody = document.getElementById("bot-tbody");
     const btnAutoScroll = document.getElementById("btn-autoscroll");
     const btnClearLog = document.getElementById("btn-clear-log");
     const btnCopyLog = document.getElementById("btn-copy-log");
+    const botSearchInput = document.getElementById("bot-search");
 
     function esc(str) {
-      return String(str).replace(/[&<>"']/g, function(c) {
-        return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c];
+      return String(str ?? "").replace(/[&<>"']/g, function(c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
       });
     }
 
-    // Chuyển HH:MM:SS từ API thành số giây
     function parseUptime(value) {
       if (typeof value === "number") return value;
-
       const parts = String(value || "00:00:00").split(":").map(Number);
-
       if (parts.length === 3 && parts.every(Number.isFinite)) {
         return parts[0] * 3600 + parts[1] * 60 + parts[2];
       }
-
       return 0;
     }
 
     function formatUptime(totalSeconds) {
-      totalSeconds = Math.floor(totalSeconds);
-
+      totalSeconds = Math.max(0, Math.floor(totalSeconds));
       const hours = Math.floor(totalSeconds / 3600);
       const minutes = Math.floor((totalSeconds % 3600) / 60);
       const seconds = totalSeconds % 60;
-
       return [
         String(hours).padStart(2, "0"),
         String(minutes).padStart(2, "0"),
@@ -149,16 +819,93 @@
       ].join(":");
     }
 
-    // Đồng hồ cập nhật mỗi giây, không phụ thuộc fetchData()
     setInterval(() => {
       const elapsed = Math.floor((Date.now() - uptimeStartTime) / 1000);
-      document.getElementById("uptime").textContent =
-        formatUptime(uptimeBaseSeconds + elapsed);
+      document.getElementById("uptime").textContent = formatUptime(uptimeBaseSeconds + elapsed);
     }, 1000);
+
+    function renderCodes(codesObj) {
+      const container = document.getElementById("active-codes");
+      const entries = Object.entries(codesObj || {}).sort((a, b) => Number(a[0]) - Number(b[0]));
+      if (entries.length === 0) {
+        container.innerHTML = '<span style="color: var(--text-secondary); font-weight: 600;">Active Codes:</span><span class="mono" style="color: var(--text-muted);">Chưa có code</span>';
+        return;
+      }
+      const chips = entries.map(([idx, code]) => {
+        const cStr = String(code);
+        const suffix = cStr.slice(-2);
+        return `<span class="code-chip mono">L${Number(idx) + 1}: <strong>${esc(cStr)}</strong> <span style="color:#c084fc;">[${esc(suffix)}]</span></span>`;
+      }).join("");
+      container.innerHTML = `<span style="color: var(--text-secondary); font-weight: 600;">Active Codes:</span>${chips}`;
+    }
+
+    function renderBots() {
+      const q = botSearch.trim().toLowerCase();
+      const filtered = allBots.filter(b => {
+        if (botFilter === "online" && b.status !== "online") return false;
+        if (botFilter === "busy" && !b.busy) return false;
+        if (botFilter === "leader" && !b.is_leader) return false;
+        if (q) {
+          const nick = String(b.nickname || "").toLowerCase();
+          const uid = String(b.uid || "").toLowerCase();
+          const accId = String(b.acc_id || "").toLowerCase();
+          if (!nick.includes(q) && !uid.includes(q) && !accId.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById("bot-count-badge").textContent = allBots.length;
+      document.getElementById("bot-filter-summary").textContent = `Hiển thị: ${filtered.length} / ${allBots.length} bot`;
+
+      if (filtered.length === 0) {
+        botTbody.innerHTML = `<tr><td colspan="6" class="empty-state">${allBots.length === 0 ? "Chưa có bot nào đăng nhập thành công." : "Không tìm thấy bot khớp bộ lọc."}</td></tr>`;
+        return;
+      }
+
+      const rowsHtml = filtered.map(b => {
+        let stClass = "st-online";
+        let stLabel = "Rảnh";
+        if (b.status === "offline") {
+          stClass = "st-offline";
+          stLabel = "Mất kết nối";
+        } else if (b.busy) {
+          stClass = "st-busy";
+          stLabel = "Đang chạy";
+        }
+
+        const roleHtml = b.is_leader
+          ? `<span class="leader-badge mono">LEADER</span>`
+          : `<span style="color: var(--text-muted); font-size: 11.5px;" class="mono">WORKER</span>`;
+
+        const chanHtml = `
+          <span class="mono" style="font-size: 11px; color: var(--text-secondary);">
+            <span class="chan-dot ${b.has_online ? "chan-on" : "chan-off"}" title="Online Socket"></span>ON
+            <span class="chan-dot ${b.has_chat ? "chan-on" : "chan-off"}" style="margin-left:6px;" title="Chat Socket"></span>CH
+          </span>
+        `;
+
+        return `
+          <tr>
+            <td class="mono" style="color: var(--text-muted);">#${esc(b.index)}</td>
+            <td>
+              <div style="font-weight: 600; color: var(--text);">${esc(b.nickname || "Bot")}</div>
+              <div class="mono" style="font-size: 11px; color: var(--text-secondary);">UID: ${esc(b.uid)}</div>
+            </td>
+            <td><span class="tag-pill pill-info mono">${esc(b.region || "VN")}</span></td>
+            <td>${chanHtml}</td>
+            <td><span class="bot-state ${stClass}"><span class="dot" style="width:6px;height:6px;animation:none;"></span>${stLabel}</span></td>
+            <td>${roleHtml}</td>
+          </tr>
+        `;
+      }).join("");
+
+      botTbody.innerHTML = rowsHtml;
+    }
 
     function renderLogs() {
       const filtered = allLogs.filter(item => item.id > clearedBeforeId);
-      
+      document.getElementById("log-count-badge").textContent = filtered.length;
+
       if (filtered.length === 0) {
         termBody.innerHTML = '<div class="log-line"><span class="log-time">[--:--:--]</span><span class="log-tag">[SYS]</span><span class="log-msg">Chưa có log mới...</span></div>';
         return;
@@ -178,11 +925,24 @@
       });
 
       termBody.replaceChildren(fragment);
-
       if (autoScroll) {
         termBody.scrollTop = termBody.scrollHeight;
       }
     }
+
+    document.querySelectorAll("[data-bot-filter]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("[data-bot-filter]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        botFilter = btn.getAttribute("data-bot-filter");
+        renderBots();
+      });
+    });
+
+    botSearchInput.addEventListener("input", (e) => {
+      botSearch = e.target.value || "";
+      renderBots();
+    });
 
     btnAutoScroll.addEventListener("click", () => {
       autoScroll = !autoScroll;
@@ -191,23 +951,14 @@
       if (autoScroll) termBody.scrollTop = termBody.scrollHeight;
     });
 
-    // Copy các log đang hiển thị
     btnCopyLog.addEventListener("click", async () => {
       const visibleLogs = allLogs.filter(item => item.id > clearedBeforeId);
-
-      const text = visibleLogs.map(item =>
-        `[${item.time}] [${item.tag}] ${item.message}`
-      ).join("\n");
-
-      if (!text) {
-        alert("Không có log để copy!");
-        return;
-      }
-
+      const text = visibleLogs.map(item => `[${item.time}] [${item.tag}] ${item.message}`).join("\n");
+      if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
         btnCopyLog.textContent = "Đã Copy!";
-        setTimeout(() => btnCopyLog.textContent = "Copy Log", 1500);
+        setTimeout(() => btnCopyLog.textContent = "Copy", 1500);
       } catch (err) {
         const textarea = document.createElement("textarea");
         textarea.value = text;
@@ -215,9 +966,8 @@
         textarea.select();
         document.execCommand("copy");
         textarea.remove();
-
         btnCopyLog.textContent = "Đã Copy!";
-        setTimeout(() => btnCopyLog.textContent = "Copy Log", 1500);
+        setTimeout(() => btnCopyLog.textContent = "Copy", 1500);
       }
     });
 
@@ -228,48 +978,130 @@
       renderLogs();
     });
 
+    const testChatForm = document.getElementById("test-chat-form");
+    const testChatTcInput = document.getElementById("test-chat-tc");
+    const testChatMsgInput = document.getElementById("test-chat-msg");
+    const btnTestChat = document.getElementById("btn-test-chat");
+    const testChatResult = document.getElementById("test-chat-result");
+    const testChatStatus = document.getElementById("test-chat-status");
+
+    testChatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const tc = (testChatTcInput.value || "").trim();
+      const customMsg = (testChatMsgInput.value || "").trim();
+
+      if (!/^\d+$/.test(tc)) {
+        testChatResult.style.display = "block";
+        testChatResult.className = "test-chat-result mono err";
+        testChatResult.textContent = "Lỗi: TeamCode phải là dãy chữ số.";
+        return;
+      }
+
+      btnTestChat.disabled = true;
+      btnTestChat.textContent = "Đang gửi...";
+      testChatStatus.textContent = "Đang gọi bot...";
+      testChatResult.style.display = "block";
+      testChatResult.className = "test-chat-result mono";
+      testChatResult.textContent = `Đang tìm bot rảnh và vào team ${tc}...`;
+
+      try {
+        const payload = { tc };
+        if (customMsg) payload.message = customMsg;
+
+        const res = await fetch("/test_chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (res.ok && data.ok) {
+          testChatResult.className = "test-chat-result mono ok";
+          testChatResult.textContent =
+            `OK | Bot: ${data.nickname || data.acc_id} (UID: ${data.uid}) | TC: ${data.teamcode} | Owner: ${data.owner_uid} | Nội dung: "${data.message_sent}"`;
+          testChatStatus.textContent = "Thành công";
+        } else {
+          testChatResult.className = "test-chat-result mono err";
+          testChatResult.textContent = `FAIL | ${data.msg || "Không gửi được chat"} (TC: ${tc})`;
+          testChatStatus.textContent = "Thất bại";
+        }
+        fetchData();
+      } catch (err) {
+        testChatResult.className = "test-chat-result mono err";
+        testChatResult.textContent = `FAIL | Lỗi kết nối tới server: ${err.message || err}`;
+        testChatStatus.textContent = "Lỗi mạng";
+      } finally {
+        btnTestChat.disabled = false;
+        btnTestChat.textContent = "Gửi Test Chat";
+        setTimeout(() => {
+          if (!btnTestChat.disabled) testChatStatus.textContent = "Sẵn sàng";
+        }, 3000);
+      }
+    });
+
     async function fetchData() {
       try {
         const res = await fetch("/stats", { cache: "no-store" });
         if (!res.ok) throw new Error();
         const data = await res.json();
-        
-        document.getElementById("status-pill").style.borderColor = "rgba(34, 197, 94, 0.3)";
-        document.getElementById("status-text").textContent = "Online";
-        document.getElementById("status-text").style.color = "var(--green)";
 
-        document.getElementById("bot-online").textContent = data.bot_online || 0;
-        document.getElementById("leaders").textContent = data.leaders || 0;
-        document.getElementById("join-success").textContent = data.join_success || 0;
-        document.getElementById("join-fail").textContent = data.join_fail || 0;
-        document.getElementById("join-attempts").textContent = data.join_attempts || 0;
+        const pill = document.getElementById("status-pill");
+        const stText = document.getElementById("status-text");
+        pill.classList.remove("offline");
+        stText.textContent = "Online";
 
-        // Đồng bộ mốc uptime từ server, sau đó để đồng hồ tự chạy
+        const nowTime = new Date().toTimeString().slice(0, 8);
+        document.getElementById("last-sync").textContent = `Sync: ${nowTime}`;
+
+        document.getElementById("bot-online").textContent = data.bot_online ?? 0;
+        document.getElementById("idle-bots").textContent = data.idle_bots ?? 0;
+        document.getElementById("busy-bots").textContent = data.busy_bots ?? 0;
+        document.getElementById("chat-ready-badge").textContent = `Chat: ${data.chat_ready_bots ?? 0}`;
+        document.getElementById("leaders").textContent = data.leaders ?? 0;
+
+        document.getElementById("join-success").textContent = data.join_success ?? 0;
+        document.getElementById("join-fail").textContent = data.join_fail ?? 0;
+        document.getElementById("join-attempts").textContent = data.join_attempts ?? 0;
+
+        document.getElementById("spam-sent").textContent = data.spam_sent ?? 0;
+        document.getElementById("chat-failed").textContent = data.chat_failed ?? 0;
+        document.getElementById("ghost-sent").textContent = data.ghost_sent ?? 0;
+        document.getElementById("ghost-failed").textContent = data.ghost_failed ?? 0;
+
         if (data.uptime !== undefined) {
           uptimeBaseSeconds = parseUptime(data.uptime);
           uptimeStartTime = Date.now();
-          document.getElementById("uptime").textContent =
-            formatUptime(uptimeBaseSeconds);
+          document.getElementById("uptime").textContent = formatUptime(uptimeBaseSeconds);
         }
 
-        document.getElementById("gen").textContent = data.gen || 0;
+        document.getElementById("gen").textContent = data.gen ?? 0;
 
-        const rate = data.join_attempts > 0 ? ((data.join_success / data.join_attempts) * 100).toFixed(1) + "%" : "0.0%";
+        const rate = data.join_attempts > 0
+          ? ((data.join_success / data.join_attempts) * 100).toFixed(1) + "%"
+          : "0.0%";
         document.getElementById("join-rate").textContent = rate;
+
+        renderCodes(data.codes);
+
+        if (Array.isArray(data.bots)) {
+          allBots = data.bots;
+          renderBots();
+        }
 
         if (Array.isArray(data.logs)) {
           allLogs = data.logs;
           renderLogs();
         }
       } catch (err) {
-        document.getElementById("status-pill").style.borderColor = "rgba(239, 68, 68, 0.4)";
-        document.getElementById("status-text").textContent = "Mất kết nối";
-        document.getElementById("status-text").style.color = "var(--red)";
+        const pill = document.getElementById("status-pill");
+        const stText = document.getElementById("status-text");
+        pill.classList.add("offline");
+        stText.textContent = "Mất kết nối";
       }
     }
 
     fetchData();
-    setInterval(fetchData, 3000);
+    setInterval(fetchData, 2000);
   </script>
 </body>
 </html>
