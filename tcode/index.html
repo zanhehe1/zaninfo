@@ -584,7 +584,7 @@
         <div class="brand-badge mono">ZX</div>
         <div class="brand">
           <h1>BOT Control Panel <span class="tag-pill pill-info mono">v2.4</span></h1>
-          <p>Giám sát đội bot, trạng thái chat/ghost và log trực tiếp · Cập nhật mỗi 2s</p>
+          <p>Giám sát đội bot, trạng thái chat/ghost và log trực tiếp · Cập nhật mỗi 3s</p>
         </div>
       </div>
       <div class="topbar-right">
@@ -641,7 +641,7 @@
         <div class="card-value c-amber mono" id="uptime">00:00:00</div>
         <div class="card-sub">
           <span>Tự động làm mới</span>
-          <span class="mono">2000ms</span>
+          <span class="mono">3000ms</span>
         </div>
       </div>
     </section>
@@ -763,8 +763,8 @@
           </div>
           <div class="toolbar">
             <button class="btn active" id="btn-autoscroll">Auto-scroll: ON</button>
-            <button class="btn" id="btn-copy-log">Copy</button>
-            <button class="btn" id="btn-clear-log">Xóa</button>
+            <button class="btn" id="btn-copy-log">Copy Log</button>
+            <button class="btn" id="btn-clear-log">Xóa màn hình</button>
           </div>
         </div>
         <div class="terminal" id="term-body">
@@ -793,7 +793,7 @@
     const botSearchInput = document.getElementById("bot-search");
 
     function esc(str) {
-      return String(str ?? "").replace(/[&<>"']/g, function(c) {
+      return String(str == null ? "" : str).replace(/[&<>"']/g, function(c) {
         return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
       });
     }
@@ -953,13 +953,15 @@
 
     btnCopyLog.addEventListener("click", async () => {
       const visibleLogs = allLogs.filter(item => item.id > clearedBeforeId);
-      const text = visibleLogs.map(item => `[${item.time}] [${item.tag}] ${item.message}`).join("
-");
-      if (!text) return;
+      const text = visibleLogs.map(item => `[${item.time}] [${item.tag}] ${item.message}`).join("\n");
+      if (!text) {
+        alert("Không có log để copy!");
+        return;
+      }
       try {
         await navigator.clipboard.writeText(text);
         btnCopyLog.textContent = "Đã Copy!";
-        setTimeout(() => btnCopyLog.textContent = "Copy", 1500);
+        setTimeout(() => btnCopyLog.textContent = "Copy Log", 1500);
       } catch (err) {
         const textarea = document.createElement("textarea");
         textarea.value = text;
@@ -968,7 +970,7 @@
         document.execCommand("copy");
         textarea.remove();
         btnCopyLog.textContent = "Đã Copy!";
-        setTimeout(() => btnCopyLog.textContent = "Copy", 1500);
+        setTimeout(() => btnCopyLog.textContent = "Copy Log", 1500);
       }
     });
 
@@ -1054,20 +1056,20 @@
         const nowTime = new Date().toTimeString().slice(0, 8);
         document.getElementById("last-sync").textContent = `Sync: ${nowTime}`;
 
-        document.getElementById("bot-online").textContent = data.bot_online ?? 0;
-        document.getElementById("idle-bots").textContent = data.idle_bots ?? 0;
-        document.getElementById("busy-bots").textContent = data.busy_bots ?? 0;
-        document.getElementById("chat-ready-badge").textContent = `Chat: ${data.chat_ready_bots ?? 0}`;
-        document.getElementById("leaders").textContent = data.leaders ?? 0;
+        document.getElementById("bot-online").textContent = data.bot_online || 0;
+        document.getElementById("idle-bots").textContent = data.idle_bots || 0;
+        document.getElementById("busy-bots").textContent = data.busy_bots || 0;
+        document.getElementById("chat-ready-badge").textContent = `Chat: ${data.chat_ready_bots || 0}`;
+        document.getElementById("leaders").textContent = data.leaders || 0;
 
-        document.getElementById("join-success").textContent = data.join_success ?? 0;
-        document.getElementById("join-fail").textContent = data.join_fail ?? 0;
-        document.getElementById("join-attempts").textContent = data.join_attempts ?? 0;
+        document.getElementById("join-success").textContent = data.join_success || 0;
+        document.getElementById("join-fail").textContent = data.join_fail || 0;
+        document.getElementById("join-attempts").textContent = data.join_attempts || 0;
 
-        document.getElementById("spam-sent").textContent = data.spam_sent ?? 0;
-        document.getElementById("chat-failed").textContent = data.chat_failed ?? 0;
-        document.getElementById("ghost-sent").textContent = data.ghost_sent ?? 0;
-        document.getElementById("ghost-failed").textContent = data.ghost_failed ?? 0;
+        document.getElementById("spam-sent").textContent = data.spam_sent || 0;
+        document.getElementById("chat-failed").textContent = data.chat_failed || 0;
+        document.getElementById("ghost-sent").textContent = data.ghost_sent || 0;
+        document.getElementById("ghost-failed").textContent = data.ghost_failed || 0;
 
         if (data.uptime !== undefined) {
           uptimeBaseSeconds = parseUptime(data.uptime);
@@ -1075,7 +1077,7 @@
           document.getElementById("uptime").textContent = formatUptime(uptimeBaseSeconds);
         }
 
-        document.getElementById("gen").textContent = data.gen ?? 0;
+        document.getElementById("gen").textContent = data.gen || 0;
 
         const rate = data.join_attempts > 0
           ? ((data.join_success / data.join_attempts) * 100).toFixed(1) + "%"
@@ -1102,7 +1104,7 @@
     }
 
     fetchData();
-    setInterval(fetchData, 2000);
+    setInterval(fetchData, 3000);
   </script>
 </body>
 </html>
