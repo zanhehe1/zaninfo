@@ -953,7 +953,8 @@
 
     btnCopyLog.addEventListener("click", async () => {
       const visibleLogs = allLogs.filter(item => item.id > clearedBeforeId);
-      const text = visibleLogs.map(item => `[${item.time}] [${item.tag}] ${item.message}`).join("\n");
+      const text = visibleLogs.map(item => `[${item.time}] [${item.tag}] ${item.message}`).join("
+");
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
