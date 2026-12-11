@@ -8,7 +8,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-25 06:12:53"
+          "expire": "2054-04-26 06:08:33"
         },
         {
           "uid": 474175784,
@@ -27,7 +27,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-25 06:11:30"
+          "expire": "2054-04-26 06:06:12"
         },
         {
           "uid": 210792164,
@@ -46,7 +46,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-25 06:12:12"
+          "expire": "2054-04-26 06:09:11"
         },
         {
           "uid": 414737171,
@@ -65,7 +65,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-25 06:15:13"
+          "expire": "2054-04-26 06:02:13"
         },
         {
           "uid": 43972663,
@@ -81,10 +81,72 @@
       "auth_bot_login": {
         "access_token": "8536572174:CF02432B53F248BF7A5DD348D600636B5D8D70AC1387EB51A2923FB7C72465AE"
       },
-      "access_bot": [],
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-26 06:08:18"
+        }
+      ],
       "active-clan": true,
       "botid": 19353462698,
       "nickname": "bi w bắp"
+    },
+    {
+      "bot_id": 6,
+      "auth_bot_login": {
+        "access_token": "8546222451:2ABFF1B27F73C5DD2D8E72AC2B43E786658C56D03AA33A0308DDE1A909140664"
+      },
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-26 06:10:17"
+        },
+        {
+          "uid": 100627331,
+          "expire": "2027-03-09 14:35:51"
+        }
+      ],
+      "active-clan": true,
+      "botid": 19379212237,
+      "nickname": "locxmaikime"
+    },
+    {
+      "bot_id": 7,
+      "auth_bot_login": {
+        "access_token": "8548993075:81AB5C509CD1F135501C75D19096457766EFD8AA15A6858AEA511E4BA714800A"
+      },
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-26 06:04:22"
+        },
+        {
+          "uid": 8772078046,
+          "expire": "2027-01-09 05:56:09"
+        }
+      ],
+      "active-clan": true,
+      "botid": 19385033503,
+      "nickname": "chinamco2027"
+    },
+    {
+      "bot_id": 8,
+      "auth_bot_login": {
+        "access_token": "8549032282:F095347CCE042978961C2FEE383AE50CAD1D011A00AB9C32D7B5866D57EFC667"
+      },
+      "access_bot": [
+        {
+          "uid": 18457983435,
+          "expire": "2054-04-26 06:10:45"
+        },
+        {
+          "uid": 262179664,
+          "expire": "2026-12-17 06:10:50"
+        }
+      ],
+      "active-clan": true,
+      "botid": 19385129270,
+      "nickname": "shop thu đỗ%"
     }
   ]
 }
