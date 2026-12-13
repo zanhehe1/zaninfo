@@ -44,7 +44,7 @@ MAX_WEB_LOGS = 2000
 STATS_INTERVAL = 60.0
 WATCH_INTERVAL = 0.5
 
-API_PING_URL = "https://hjzan.onrender.com/stats"
+API_PING_URL = "https://zanhahadcm.onrender.com/stats"
 API_PING_INTERVAL = 300.0
 
 T_LEAVE_OLD = 0.2
@@ -95,7 +95,6 @@ file_lock = asyncio.Lock()
 accounts_ref_global = []
 CHAT_LOCK = asyncio.Lock()
 GHOST_LOCK = asyncio.Lock()
-TEST_CHAT_LOCK = asyncio.Lock()
 
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -257,7 +256,7 @@ async def remove_from_json(uid):
 
 
 async def login_one(uid, password):
-    loop = asyncio.get_running_loop()
+    loop = asyncio.get_event_loop()
     try:
         data = await loop.run_in_executor(None, lambda: FreeFireAPI().get(f"{uid}:{password}"))
     except Exception:
@@ -316,7 +315,6 @@ async def setup_acc(uid, password):
         "ch_w": ch_w,
         "lock": asyncio.Lock(),
         "busy": False,
-        "is_leader": False,
     }
 
 
@@ -433,23 +431,13 @@ async def rotate_team(acc):
 
 
 async def leader_rotator(leader_idx, accounts_ref, stop_evt):
-    current_leader = None
     while not stop_evt.is_set():
         candidates = [a for a in accounts_ref if not a.get("busy") and not a["lock"].locked()]
         if not candidates:
             await asyncio.sleep(1.0)
             continue
 
-        if current_leader and current_leader not in accounts_ref:
-            current_leader = None
-
         acc = random.choice(candidates)
-        for a in accounts_ref:
-            if a is not acc and a.get("is_leader") and a is current_leader:
-                a["is_leader"] = False
-        current_leader = acc
-        acc["is_leader"] = True
-
         try:
             acc["busy"] = True
             async with acc["lock"]:
@@ -525,7 +513,7 @@ async def try_join_once(acc, candidate):
     return True, info
 
 
-async def do_chat(acc, info, cfg, custom_chat=None):
+async def do_chat(acc, info, cfg, send_chat=True, send_ghost=True, custom_chat_msg=None):
     on_w = acc["on_w"]
     ch_w = acc["ch_w"]
     acc_id, rc, key, iv = acc["acc_id"], acc["rc"], acc["key"], acc["iv"]
@@ -533,37 +521,39 @@ async def do_chat(acc, info, cfg, custom_chat=None):
     chat_int = info.get("chat_code_int", 0)
     chat_channel = info.get("chat_channel", "")
     secret_code = info.get("secret_code", "")
-    chat_text = custom_chat if custom_chat is not None else cfg["chat"]
 
     chat_ok = False
     ghost_ok = False
+    msg_to_send = custom_chat_msg if (custom_chat_msg is not None and str(custom_chat_msg).strip()) else cfg["chat"]
 
     # 1. chat squad trước khi rời team
-    auth_val = str(chat_int) if chat_int else chat_channel
-    if ch_w and auth_val and owner:
-        try:
-            ch_w.write(ttoan.auth_chat(3, owner, auth_val, key, iv))
-            await ch_w.drain()
-            await asyncio.sleep(T_AUTH_CHAT)
-            chat_pkt = ttoan.send_chat_squad(chat_text, owner, 0, key, iv)
-            if chat_pkt:
-                ch_w.write(chat_pkt)
+    if send_chat:
+        auth_val = str(chat_int) if chat_int else chat_channel
+        if ch_w and not ch_w.is_closing() and auth_val and owner:
+            try:
+                ch_w.write(ttoan.auth_chat(3, owner, auth_val, key, iv))
                 await ch_w.drain()
-                chat_ok = True
-                await asyncio.sleep(T_CHAT_SEND)
-        except Exception:
-            pass
+                await asyncio.sleep(T_AUTH_CHAT)
+                chat_pkt = ttoan.send_chat_squad(msg_to_send, owner, 0, key, iv)
+                if chat_pkt:
+                    ch_w.write(chat_pkt)
+                    await ch_w.drain()
+                    chat_ok = True
+                    await asyncio.sleep(T_CHAT_SEND)
+            except Exception:
+                pass
 
     # 2. leave team
     try:
-        on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
-        await on_w.drain()
-        await asyncio.sleep(T_EXIT)
+        if on_w and not on_w.is_closing():
+            on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
+            await on_w.drain()
+            await asyncio.sleep(T_EXIT)
     except Exception:
         pass
 
     # 3. quit chat
-    if ch_w and owner:
+    if ch_w and not ch_w.is_closing() and owner:
         try:
             ch_w.write(ttoan.quit_chat(owner, key, iv))
             await ch_w.drain()
@@ -572,7 +562,7 @@ async def do_chat(acc, info, cfg, custom_chat=None):
             pass
 
     # 4. GHOST — gửi SAU khi leave team
-    if on_w and owner and secret_code:
+    if send_ghost and on_w and not on_w.is_closing() and owner and secret_code:
         try:
             ghost_pkt = ttoan.ghost_name(owner, cfg["ghost"], secret_code, key, iv)
             on_w.write(ghost_pkt)
@@ -582,7 +572,7 @@ async def do_chat(acc, info, cfg, custom_chat=None):
         except Exception:
             pass
 
-    return chat_ok, ghost_ok
+    return chat_ok, ghost_ok, msg_to_send
 
 
 async def spam_cycle(acc, cfg, worker_id):
@@ -620,7 +610,7 @@ async def spam_cycle(acc, cfg, worker_id):
             continue
 
         STATE.total_join_success += 1
-        chat_ok, ghost_ok = await do_chat(acc, info, cfg)
+        chat_ok, ghost_ok, _ = await do_chat(acc, info, cfg, send_chat=True, send_ghost=True)
         if chat_ok:
             STATE.total_spam_sent += 1
         else:
@@ -746,6 +736,7 @@ async def file_watcher(accounts_ref, spawn_worker, login_sem, stop_evt):
                 accounts_ref.append(acc)
                 worker_counter[0] += 1
                 wid = worker_counter[0]
+                acc["worker_id"] = wid
                 log_login(uid, True, acc["nickname"][:20])
                 spawn_worker(acc, wid)
         finally:
@@ -803,20 +794,25 @@ async def file_watcher(accounts_ref, spawn_worker, login_sem, stop_evt):
 
 
 def build_bots_snapshot():
+    leader_uids = set()
+    for idx, code in STATE.codes.items():
+        if code and accounts_ref_global:
+            leader_uids.add(accounts_ref_global[idx % len(accounts_ref_global)].get("acc_id"))
+
     bots = []
-    idle_count = 0
     busy_count = 0
+    idle_count = 0
     chat_ready_count = 0
 
-    for idx, acc in enumerate(list(accounts_ref_global), start=1):
+    for i, acc in enumerate(list(accounts_ref_global), start=1):
         on_w = acc.get("on_w")
         ch_w = acc.get("ch_w")
         has_online = bool(on_w and not on_w.is_closing())
         has_chat = bool(ch_w and not ch_w.is_closing())
-        is_busy = bool(acc.get("busy") or acc["lock"].locked())
+        is_busy = bool(acc.get("busy") or (acc.get("lock") and acc["lock"].locked()))
         status = "online" if has_online else "offline"
 
-        if status == "online":
+        if has_online:
             if is_busy:
                 busy_count += 1
             else:
@@ -825,16 +821,16 @@ def build_bots_snapshot():
             chat_ready_count += 1
 
         bots.append({
-            "index": idx,
-            "uid": acc.get("uid", ""),
-            "acc_id": acc.get("acc_id", 0),
+            "index": acc.get("worker_id", i),
+            "uid": str(acc.get("uid", "")),
+            "acc_id": acc.get("acc_id"),
             "nickname": acc.get("nickname", ""),
             "region": acc.get("region", "VN"),
             "has_online": has_online,
             "has_chat": has_chat,
             "busy": is_busy,
+            "is_leader": acc.get("acc_id") in leader_uids,
             "status": status,
-            "is_leader": bool(acc.get("is_leader", False)),
         })
 
     return bots, idle_count, busy_count, chat_ready_count
@@ -853,9 +849,10 @@ async def handle_index_or_panel(request):
 async def handle_stats(request):
     elapsed = time.time() - STATE.start_time
     bots, idle_count, busy_count, chat_ready_count = build_bots_snapshot()
+    online_bots = sum(1 for b in bots if b["status"] == "online")
     return web.json_response({
         "ok": True,
-        "bot_online": len(accounts_ref_global),
+        "bot_online": online_bots,
         "idle_bots": idle_count,
         "busy_bots": busy_count,
         "chat_ready_bots": chat_ready_count,
@@ -876,13 +873,16 @@ async def handle_stats(request):
     })
 
 
-async def _run_team_action(tc: str, action_name: str, custom_chat=None):
-    candidates = [a for a in accounts_ref_global if not a.get("busy") and not a["lock"].locked()]
+async def _run_single_tc_action(tc: str, send_chat: bool, send_ghost: bool, custom_msg=None):
+    candidates = [
+        a for a in accounts_ref_global
+        if not a.get("busy") and not a["lock"].locked() and a.get("on_w") and not a["on_w"].is_closing()
+    ]
     if not candidates:
-        return 200, {"ok": False, "msg": "no free bot"}
+        return 409, {"ok": False, "msg": "Không có bot rảnh", "teamcode": tc}
+
     acc = random.choice(candidates)
     cfg = load_config()
-    msg_to_send = custom_chat if custom_chat is not None else cfg["chat"]
     acc["busy"] = True
     try:
         async with acc["lock"]:
@@ -898,7 +898,8 @@ async def _run_team_action(tc: str, action_name: str, custom_chat=None):
                 on_w.write(ttoan.join_code(tc, rc, key, iv))
                 await on_w.drain()
             except Exception as e:
-                return 200, {"ok": False, "msg": f"join err: {e}"}
+                return 500, {"ok": False, "msg": f"join err: {e}", "teamcode": tc}
+
             info = await read_0500(on_r, timeout=8.0)
             if not info or not info.get("owner_uid"):
                 try:
@@ -906,55 +907,51 @@ async def _run_team_action(tc: str, action_name: str, custom_chat=None):
                     await on_w.drain()
                 except Exception:
                     pass
-                return 200, {"ok": False, "msg": "không bắt được owner"}
+                return 404, {"ok": False, "msg": "Không bắt được owner", "teamcode": tc}
+
             owner = int(info.get("owner_uid"))
             squad_code = info.get("squad_code", "")
-            chat_ok, ghost_ok = await do_chat(acc, info, cfg, custom_chat=custom_chat)
-            if chat_ok:
-                STATE.total_spam_sent += 1
-            else:
-                STATE.total_chat_failed += 1
-            if ghost_ok:
-                STATE.total_ghost_sent += 1
-            else:
-                STATE.total_ghost_failed += 1
+            chat_ok, ghost_ok, sent_msg = await do_chat(
+                acc, info, cfg,
+                send_chat=send_chat,
+                send_ghost=send_ghost,
+                custom_chat_msg=custom_msg,
+            )
+
+            if send_chat:
+                if chat_ok:
+                    STATE.total_spam_sent += 1
+                else:
+                    STATE.total_chat_failed += 1
+            if send_ghost:
+                if ghost_ok:
+                    STATE.total_ghost_sent += 1
+                else:
+                    STATE.total_ghost_failed += 1
+
+            tag = "CHAT" if send_chat and not send_ghost else ("GHOST" if send_ghost and not send_chat else "CHAT")
             termux_print(
-                f"{C.GRAY}{ts()}{C.RESET} {C.CYAN}[{action_name}]{C.RESET} TC={tc} → chat={'OK' if chat_ok else 'FAIL'}, ghost={'OK' if ghost_ok else 'FAIL'} (owner={owner})",
-                tag=action_name,
+                f"{C.GRAY}{ts()}{C.RESET} {C.CYAN}[{tag}]{C.RESET} TC={tc} → chat={'OK' if chat_ok else 'FAIL'}, ghost={'OK' if ghost_ok else 'FAIL'} (owner={owner})",
+                tag=tag,
                 level="ok" if (chat_ok or ghost_ok) else "warn",
             )
+
+            ok_flag = chat_ok if (send_chat and not send_ghost) else (ghost_ok if (send_ghost and not send_chat) else (chat_ok or ghost_ok))
             return 200, {
-                "ok": True,
-                "uid": str(acc.get("uid", acc_id)),
-                "acc_id": acc_id,
+                "ok": ok_flag,
+                "uid": str(acc["uid"]),
+                "acc_id": str(acc_id),
                 "nickname": acc.get("nickname", ""),
                 "teamcode": tc,
                 "owner_uid": owner,
                 "squad_code": squad_code,
                 "chat_sent": chat_ok,
                 "ghost_sent": ghost_ok,
-                "message_sent": msg_to_send,
+                "message_sent": sent_msg,
+                "msg": "" if ok_flag else "Gửi thất bại",
             }
     finally:
         acc["busy"] = False
-
-
-async def handle_chat(request):
-    tc = request.query.get("tc", "").strip()
-    if not tc or not tc.isdigit():
-        return web.json_response({"ok": False, "msg": "Format: /chat?tc=1234567"})
-    async with CHAT_LOCK:
-        status, payload = await _run_team_action(tc, "CHAT")
-        return web.json_response(payload, status=status)
-
-
-async def handle_ghost(request):
-    tc = request.query.get("tc", "").strip()
-    if not tc or not tc.isdigit():
-        return web.json_response({"ok": False, "msg": "Format: /ghost?tc=1234567"})
-    async with GHOST_LOCK:
-        status, payload = await _run_team_action(tc, "GHOST")
-        return web.json_response(payload, status=status)
 
 
 async def handle_test_chat(request):
@@ -964,13 +961,29 @@ async def handle_test_chat(request):
         body = {}
     tc = str(body.get("tc", "")).strip()
     custom_msg = body.get("message")
-    if custom_msg is not None:
-        custom_msg = str(custom_msg).strip() or None
     if not tc or not tc.isdigit():
         return web.json_response({"ok": False, "msg": "TeamCode phải là dãy chữ số"}, status=400)
-    async with TEST_CHAT_LOCK:
-        status, payload = await _run_team_action(tc, "TEST_CHAT", custom_chat=custom_msg)
-        return web.json_response(payload, status=status)
+    async with CHAT_LOCK:
+        code, payload = await _run_single_tc_action(tc, send_chat=True, send_ghost=False, custom_msg=custom_msg)
+        return web.json_response(payload, status=code)
+
+
+async def handle_chat(request):
+    tc = request.query.get("tc", "").strip()
+    if not tc or not tc.isdigit():
+        return web.json_response({"ok": False, "msg": "Format: /chat?tc=1234567"}, status=400)
+    async with CHAT_LOCK:
+        code, payload = await _run_single_tc_action(tc, send_chat=True, send_ghost=False)
+        return web.json_response(payload, status=code)
+
+
+async def handle_ghost(request):
+    tc = request.query.get("tc", "").strip()
+    if not tc or not tc.isdigit():
+        return web.json_response({"ok": False, "msg": "Format: /ghost?tc=1234567"}, status=400)
+    async with GHOST_LOCK:
+        code, payload = await _run_single_tc_action(tc, send_chat=False, send_ghost=True)
+        return web.json_response(payload, status=code)
 
 
 async def start_http_server():
@@ -979,9 +992,9 @@ async def start_http_server():
     app.router.add_get("/panel", handle_index_or_panel)
     app.router.add_get("/index.html", handle_index_or_panel)
     app.router.add_get("/stats", handle_stats)
+    app.router.add_post("/test_chat", handle_test_chat)
     app.router.add_get("/chat", handle_chat)
     app.router.add_get("/ghost", handle_ghost)
-    app.router.add_post("/test_chat", handle_test_chat)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, HTTP_HOST, HTTP_PORT)
