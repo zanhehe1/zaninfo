@@ -160,11 +160,6 @@
       50% { opacity: 0.45; transform: scale(0.85); }
     }
 
-    @keyframes logFlash {
-      0% { background: rgba(56, 189, 248, 0.14); }
-      100% { background: transparent; }
-    }
-
     /* KPI Grid */
     .kpi-grid {
       display: grid;
@@ -565,7 +560,6 @@
       word-break: break-word;
       padding: 1px 4px;
       border-radius: 4px;
-      animation: logFlash 0.55s ease;
     }
 
     .log-line:hover {
@@ -589,8 +583,8 @@
       <div class="brand-row">
         <div class="brand-badge mono">ZX</div>
         <div class="brand">
-          <h1>BOT Control Panel <span class="tag-pill pill-info mono">v2.4-STREAM</span></h1>
-          <p>Giám sát đội bot, trạng thái chat/ghost và log trực tiếp · Luồng log liên tục</p>
+          <h1>BOT Control Panel <span class="tag-pill pill-info mono">v2.4</span></h1>
+          <p>Giám sát đội bot, trạng thái chat/ghost và log trực tiếp · Cập nhật mỗi 2s</p>
         </div>
       </div>
       <div class="topbar-right">
@@ -647,7 +641,7 @@
         <div class="card-value c-amber mono" id="uptime">00:00:00</div>
         <div class="card-sub">
           <span>Tự động làm mới</span>
-          <span class="mono">500ms</span>
+          <span class="mono">2000ms</span>
         </div>
       </div>
     </section>
@@ -774,23 +768,19 @@
           </div>
         </div>
         <div class="terminal" id="term-body">
-          <div class="log-line"><span class="log-time">[--:--:--]</span><span class="log-tag">[SYS]</span><span class="log-msg">Đang khởi tạo luồng log liên tục...</span></div>
+          <div class="log-line"><span class="log-time">[--:--:--]</span><span class="log-tag">[SYS]</span><span class="log-msg">Đang chờ log từ máy chủ...</span></div>
         </div>
       </section>
     </main>
   </div>
 
   <script>
-    const MAX_RENDERED_LOGS = 800;
-    let displayedLogs = [];
-    let seenKeys = new Set();
-    let logQueue = [];
-    let seqCounter = 1;
+    let allLogs = [];
     let allBots = [];
     let autoScroll = true;
+    let clearedBeforeId = 0;
     let botFilter = "all";
     let botSearch = "";
-    let lastJoinSuccess = 0;
 
     let uptimeBaseSeconds = 0;
     let uptimeStartTime = Date.now();
@@ -852,7 +842,7 @@
     function renderBots() {
       const q = botSearch.trim().toLowerCase();
       const filtered = allBots.filter(b => {
-        if (botFilter === "online" && b.status !== "online") return false;
+        if (botFilter === "online" && (b.status !== "online" || b.busy)) return false;
         if (botFilter === "busy" && !b.busy) return false;
         if (botFilter === "leader" && !b.is_leader) return false;
         if (q) {
@@ -912,87 +902,33 @@
       botTbody.innerHTML = rowsHtml;
     }
 
-    function normalizeLogItem(raw) {
-      const time = raw.time || new Date().toTimeString().slice(0, 8);
-      const tag = raw.tag || "LIVE";
-      const message = String(raw.message ?? raw.msg ?? "");
-      const lowerMsg = message.toLowerCase();
-      let level = raw.level || "info";
-      if (lowerMsg.includes("join code success") || lowerMsg.includes("thành công") || raw.level === "ok") {
-        level = "ok";
-      } else if (lowerMsg.includes("fail") || lowerMsg.includes("lỗi") || raw.level === "err") {
-        level = "err";
-      }
-      const key = raw.id !== undefined && raw.id !== null
-        ? `id:${raw.id}|${tag}|${message}`
-        : `msg:${time}|${tag}|${message}|${seqCounter++}`;
+    function renderLogs() {
+      const filtered = allLogs.filter(item => item.id > clearedBeforeId);
+      document.getElementById("log-count-badge").textContent = filtered.length;
 
-      return {
-        key,
-        time,
-        tag,
-        message,
-        level
-      };
-    }
-
-    function appendLogToDom(item) {
-      if (displayedLogs.length === 0 && termBody.children.length === 1 && !termBody.children[0].dataset.logRow) {
-        termBody.innerHTML = "";
+      if (filtered.length === 0) {
+        termBody.innerHTML = '<div class="log-line"><span class="log-time">[--:--:--]</span><span class="log-tag">[SYS]</span><span class="log-msg">Chưa có log mới...</span></div>';
+        return;
       }
 
-      const div = document.createElement("div");
-      div.className = `log-line lvl-${item.level || "info"}`;
-      div.dataset.logRow = "1";
-      div.innerHTML = `
-        <span class="log-time">[${esc(item.time)}]</span>
-        <span class="log-tag">[${esc(item.tag)}]</span>
-        <span class="log-msg">${esc(item.message)}</span>
-      `;
-      termBody.appendChild(div);
-      displayedLogs.push(item);
+      const fragment = document.createDocumentFragment();
+      filtered.forEach(item => {
+        const lvlClass = `lvl-${item.level || "info"}`;
+        const div = document.createElement("div");
+        div.className = `log-line ${lvlClass}`;
+        div.innerHTML = `
+          <span class="log-time">[${esc(item.time)}]</span>
+          <span class="log-tag">[${esc(item.tag)}]</span>
+          <span class="log-msg">${esc(item.message)}</span>
+        `;
+        fragment.appendChild(div);
+      });
 
-      while (termBody.children.length > MAX_RENDERED_LOGS) {
-        termBody.removeChild(termBody.firstChild);
-      }
-      if (displayedLogs.length > MAX_RENDERED_LOGS) {
-        displayedLogs.splice(0, displayedLogs.length - MAX_RENDERED_LOGS);
-      }
-
-      document.getElementById("log-count-badge").textContent = displayedLogs.length;
-    }
-
-    function enqueueLogs(items) {
-      if (!Array.isArray(items) || items.length === 0) return;
-      for (const raw of items) {
-        const norm = normalizeLogItem(raw);
-        if (!norm.message) continue;
-        if (!seenKeys.has(norm.key)) {
-          seenKeys.add(norm.key);
-          if (seenKeys.size > 4000) {
-            const first = seenKeys.values().next().value;
-            seenKeys.delete(first);
-          }
-          logQueue.push(norm);
-        }
+      termBody.replaceChildren(fragment);
+      if (autoScroll) {
+        termBody.scrollTop = termBody.scrollHeight;
       }
     }
-
-    // Vòng lặp đẩy log liên tục từng frame không bị dừng
-    function pumpLogQueue() {
-      if (logQueue.length > 0) {
-        const batchSize = Math.min(logQueue.length, 15);
-        for (let i = 0; i < batchSize; i++) {
-          const nextItem = logQueue.shift();
-          appendLogToDom(nextItem);
-        }
-        if (autoScroll) {
-          termBody.scrollTop = termBody.scrollHeight;
-        }
-      }
-      requestAnimationFrame(pumpLogQueue);
-    }
-    requestAnimationFrame(pumpLogQueue);
 
     document.querySelectorAll("[data-bot-filter]").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -1016,7 +952,8 @@
     });
 
     btnCopyLog.addEventListener("click", async () => {
-      const text = displayedLogs.map(item => `[${item.time}] [${item.tag}] ${item.message}`).join("\n");
+      const visibleLogs = allLogs.filter(item => item.id > clearedBeforeId);
+      const text = visibleLogs.map(item => `[${item.time}] [${item.tag}] ${item.message}`).join("\n");
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
@@ -1035,10 +972,10 @@
     });
 
     btnClearLog.addEventListener("click", () => {
-      displayedLogs = [];
-      logQueue = [];
-      termBody.innerHTML = '<div class="log-line"><span class="log-time">[--:--:--]</span><span class="log-tag">[LIVE]</span><span class="log-msg">Đã xóa màn hình, luồng log vẫn đang chạy liên tục...</span></div>';
-      document.getElementById("log-count-badge").textContent = "0";
+      if (allLogs.length > 0) {
+        clearedBeforeId = allLogs[allLogs.length - 1].id;
+      }
+      renderLogs();
     });
 
     const testChatForm = document.getElementById("test-chat-form");
@@ -1122,21 +1059,7 @@
         document.getElementById("chat-ready-badge").textContent = `Chat: ${data.chat_ready_bots ?? 0}`;
         document.getElementById("leaders").textContent = data.leaders ?? 0;
 
-        const currentJoinSuccess = Number(data.join_success ?? 0);
-        if (currentJoinSuccess > lastJoinSuccess && (!Array.isArray(data.logs) || data.logs.length === 0)) {
-          const diff = currentJoinSuccess - lastJoinSuccess;
-          for (let i = 0; i < diff; i++) {
-            enqueueLogs([{
-              time: nowTime,
-              tag: "JOIN",
-              level: "ok",
-              message: `join code success (#${lastJoinSuccess + i + 1})`
-            }]);
-          }
-        }
-        lastJoinSuccess = currentJoinSuccess;
-
-        document.getElementById("join-success").textContent = currentJoinSuccess;
+        document.getElementById("join-success").textContent = data.join_success ?? 0;
         document.getElementById("join-fail").textContent = data.join_fail ?? 0;
         document.getElementById("join-attempts").textContent = data.join_attempts ?? 0;
 
@@ -1154,7 +1077,7 @@
         document.getElementById("gen").textContent = data.gen ?? 0;
 
         const rate = data.join_attempts > 0
-          ? ((currentJoinSuccess / data.join_attempts) * 100).toFixed(1) + "%"
+          ? ((data.join_success / data.join_attempts) * 100).toFixed(1) + "%"
           : "0.0%";
         document.getElementById("join-rate").textContent = rate;
 
@@ -1166,7 +1089,8 @@
         }
 
         if (Array.isArray(data.logs)) {
-          enqueueLogs(data.logs);
+          allLogs = data.logs;
+          renderLogs();
         }
       } catch (err) {
         const pill = document.getElementById("status-pill");
@@ -1177,7 +1101,7 @@
     }
 
     fetchData();
-    setInterval(fetchData, 500);
+    setInterval(fetchData, 2000);
   </script>
 </body>
 </html>
