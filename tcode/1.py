@@ -31,30 +31,31 @@ MAX_ACCOUNTS = 10000
 MAX_CONCURRENT_LOGIN = 50
 LOGIN_RETRY = 3
 
-MEMBER_WAIT_AFTER_OUT = 0.05
-LEAVE_WAIT = 1.0
+MEMBER_WAIT_AFTER_OUT = 0.01
+LEAVE_WAIT = 0.3
 HEARTBEAT_INTERVAL = 8.0
 KA_BYTES = bytes.fromhex("0215")
 
-ROTATOR_INTERVAL = 15.0
-LEADER_SUPERVISOR_INTERVAL = 5.0
-MAX_TRIES_PER_GEN = 50
+ROTATOR_INTERVAL = 8.0
+LEADER_SUPERVISOR_INTERVAL = 3.0
+MAX_TRIES_PER_GEN = 80
 MAX_FAILED_CACHE = 5000
 MAX_WEB_LOGS = 2000
 STATS_INTERVAL = 60.0
-WATCH_INTERVAL = 0.5
+WATCH_INTERVAL = 0.25
+LIVE_PULSE_INTERVAL = 1.0
 
-API_PING_URL = "https://zanhahadcm.onrender.com/stats"
+API_PING_URL = "https://hjzan.onrender.com/stats"
 API_PING_INTERVAL = 300.0
 
-T_LEAVE_OLD = 0.2
-T_AUTH_CHAT = 0.1
-T_CHAT_SEND = 0.15
-T_EXIT = 0.05
-T_QUIT = 0.03
+T_LEAVE_OLD = 0.08
+T_AUTH_CHAT = 0.05
+T_CHAT_SEND = 0.08
+T_EXIT = 0.03
+T_QUIT = 0.02
 
 HTTP_HOST = "0.0.0.0"
-HTTP_PORT = int(os.environ.get("PORT", 2026))
+HTTP_PORT = 2026
 
 INSTANCE_ID = os.environ.get("INSTANCE_ID", "")
 AC_FILENAME = os.environ.get("AC_FILE", "ac.json")
@@ -64,9 +65,15 @@ INDEX_FILE = os.path.join(BASE_DIR, "index.html")
 
 
 class C:
-    RESET = "\033[0m"; BOLD = "\033[1m"; DIM = "\033[2m"
-    GREEN = "\033[38;5;46m"; RED = "\033[38;5;196m"; CYAN = "\033[38;5;51m"
-    MAGENTA = "\033[38;5;201m"; YELLOW = "\033[38;5;226m"; GRAY = "\033[38;5;245m"
+    RESET = "\033[0m"
+    BOLD = "\033[1m"
+    DIM = "\033[2m"
+    GREEN = "\033[38;5;46m"
+    RED = "\033[38;5;196m"
+    CYAN = "\033[38;5;51m"
+    MAGENTA = "\033[38;5;201m"
+    YELLOW = "\033[38;5;226m"
+    GRAY = "\033[38;5;245m"
     WHITE = "\033[38;5;255m"
 
 
@@ -81,13 +88,12 @@ class STATE:
     total_join_success = 0
     total_join_fail = 0
     total_spam_sent = 0
-    total_chat_failed = 0
     total_ghost_sent = 0
-    total_ghost_failed = 0
     start_time = time.time()
 
     logs = deque(maxlen=MAX_WEB_LOGS)
     log_seq = 0
+    subscribers = set()
 
 
 stop_flag = None
@@ -105,17 +111,25 @@ def strip_ansi(text: str) -> str:
 
 def push_log(tag: str, message: str, level: str = "info"):
     STATE.log_seq += 1
-    STATE.logs.append({
+    entry = {
         "id": STATE.log_seq,
         "time": time.strftime("%H:%M:%S"),
         "tag": tag,
         "level": level,
         "message": strip_ansi(message).strip(),
-    })
+    }
+    STATE.logs.append(entry)
+    for q in list(STATE.subscribers):
+        if not q.full():
+            try:
+                q.put_nowait(entry)
+            except Exception:
+                pass
 
 
 def termux_print(ansi_line: str, tag: str = "SYS", level: str = "info"):
-    print(ansi_line, flush=True)
+    sys.stdout.write(ansi_line + "\n")
+    sys.stdout.flush()
     push_log(tag, ansi_line, level)
 
 
@@ -169,7 +183,7 @@ def log_join(worker_id, nick, code, ok, detail=""):
     wtag = f"[W{worker_id:03d}]"
     nk = nick[:10].ljust(10)
     termux_print(
-        f"{C.GRAY}{ts()}{C.RESET} {C.GREEN}{wtag} {nk} {code}  ✓  {detail}{C.RESET}",
+        f"{C.GRAY}{ts()}{C.RESET} {C.GREEN}{wtag} {nk} {code}  ✓ join code success  {detail}{C.RESET}",
         tag=f"W{worker_id:03d}",
         level="ok",
     )
@@ -178,20 +192,31 @@ def log_join(worker_id, nick, code, ok, detail=""):
 def print_stats():
     elapsed = time.time() - STATE.start_time
     uptime_str = format_uptime(elapsed)
-    rate = (STATE.total_join_success / STATE.total_join_attempts * 100) if STATE.total_join_attempts > 0 else 0
+    rate = (
+        (STATE.total_join_success / STATE.total_join_attempts * 100)
+        if STATE.total_join_attempts > 0
+        else 0
+    )
     codes_str = ", ".join(STATE.codes[k] for k in sorted(STATE.codes)) or "-"
-    suffixes_str = ", ".join(STATE.codes[k][-2:] for k in sorted(STATE.codes) if len(STATE.codes[k]) >= 2) or "-"
+    suffixes_str = (
+        ", ".join(
+            STATE.codes[k][-2:] for k in sorted(STATE.codes) if len(STATE.codes[k]) >= 2
+        )
+        or "-"
+    )
     code_per_hour = STATE.total_join_success / max(elapsed, 1) * 3600
-    print()
-    print(f"{C.CYAN}{'='*58}{C.RESET}")
-    print(f"{C.CYAN}|{C.RESET} BOT online: {C.GREEN}{len(accounts_ref_global)}{C.RESET}")
-    print(f"{C.CYAN}|{C.RESET} Leaders: {len(STATE.codes)}   Gen: {STATE.code_generation}")
-    print(f"{C.CYAN}|{C.RESET} Codes: {codes_str} (2 số cuối: {suffixes_str})")
-    print(f"{C.CYAN}|{C.RESET} Join: {C.GREEN}{STATE.total_join_success}{C.RESET}/{STATE.total_join_attempts} ({rate:.0f}%)   Fail: {C.RED}{STATE.total_join_fail}{C.RESET}")
-    print(f"{C.CYAN}|{C.RESET} Spam: {STATE.total_spam_sent}   Ghost: {STATE.total_ghost_sent}   Code/giờ: {C.YELLOW}{code_per_hour:.0f}{C.RESET}")
-    print(f"{C.CYAN}|{C.RESET} Uptime: {uptime_str}")
-    print(f"{C.CYAN}{'='*58}{C.RESET}")
-    print()
+    lines = [
+        f"{C.CYAN}{'='*58}{C.RESET}",
+        f"{C.CYAN}|{C.RESET} BOT online: {C.GREEN}{len(accounts_ref_global)}{C.RESET}",
+        f"{C.CYAN}|{C.RESET} Leaders: {len(STATE.codes)}   Gen: {STATE.code_generation}",
+        f"{C.CYAN}|{C.RESET} Codes: {codes_str} (2 số cuối: {suffixes_str})",
+        f"{C.CYAN}|{C.RESET} Join: {C.GREEN}{STATE.total_join_success}{C.RESET}/{STATE.total_join_attempts} ({rate:.0f}%)   Fail: {C.RED}{STATE.total_join_fail}{C.RESET}",
+        f"{C.CYAN}|{C.RESET} Spam: {STATE.total_spam_sent}   Ghost: {STATE.total_ghost_sent}   Code/giờ: {C.YELLOW}{code_per_hour:.0f}{C.RESET}",
+        f"{C.CYAN}|{C.RESET} Uptime: {uptime_str}",
+        f"{C.CYAN}{'='*58}{C.RESET}",
+    ]
+    sys.stdout.write("\n" + "\n".join(lines) + "\n\n")
+    sys.stdout.flush()
     push_log(
         "STATS",
         f"BOT={len(accounts_ref_global)} | Join={STATE.total_join_success}/{STATE.total_join_attempts} ({rate:.0f}%) | Fail={STATE.total_join_fail} | Ghost={STATE.total_ghost_sent} | Uptime={uptime_str}",
@@ -256,9 +281,11 @@ async def remove_from_json(uid):
 
 
 async def login_one(uid, password):
-    loop = asyncio.get_event_loop()
+    loop = asyncio.get_running_loop()
     try:
-        data = await loop.run_in_executor(None, lambda: FreeFireAPI().get(f"{uid}:{password}"))
+        data = await loop.run_in_executor(
+            None, lambda: FreeFireAPI().get(f"{uid}:{password}")
+        )
     except Exception:
         return None
     if not data or "account not found" in str(data):
@@ -283,10 +310,12 @@ async def setup_acc(uid, password):
     rc = ttoan.get_region_code(logindata, region)
 
     try:
-        on_r, on_w = await asyncio.open_connection(gs["onlineip"], int(gs["onlineport"]))
+        on_r, on_w = await asyncio.open_connection(
+            gs["onlineip"], int(gs["onlineport"])
+        )
         on_w.write(ttoan.build_online_auth(acc_id, token, login_time, key, iv))
         await on_w.drain()
-        await asyncio.sleep(0.3)
+        await asyncio.sleep(0.15)
     except Exception:
         return None
 
@@ -295,7 +324,7 @@ async def setup_acc(uid, password):
         ch_r, ch_w = await asyncio.open_connection(gs["chatip"], int(gs["chatport"]))
         ch_w.write(ttoan.build_chat_auth(acc_id, token, login_time, key, iv))
         await ch_w.drain()
-        await asyncio.sleep(0.3)
+        await asyncio.sleep(0.15)
         ch_w.write(KA_BYTES)
         await ch_w.drain()
     except Exception:
@@ -326,14 +355,14 @@ async def login_with_retry(uid, password):
                 return acc
         except Exception:
             pass
-        await asyncio.sleep(1.0)
+        await asyncio.sleep(0.5)
 
     removed = await remove_from_json(uid)
     log_login(uid, False, f"fail {LOGIN_RETRY}x → {'removed' if removed else 'keep'}")
     return None
 
 
-async def close_acc(acc):
+def close_acc_sync(acc):
     for w_key in ("on_w", "ch_w"):
         w = acc.get(w_key)
         if w:
@@ -343,13 +372,14 @@ async def close_acc(acc):
                 pass
 
 
-async def read_0500(reader, timeout=8.0):
+async def read_0500(reader, timeout=2.5):
     buf = b""
-    start = time.time()
+    start = time.monotonic()
     best = {}
-    while time.time() - start < timeout:
+    while (time.monotonic() - start) < timeout:
+        remain = max(0.05, min(0.35, timeout - (time.monotonic() - start)))
         try:
-            chunk = await asyncio.wait_for(reader.read(8192), timeout=1.0)
+            chunk = await asyncio.wait_for(reader.read(8192), timeout=remain)
         except asyncio.TimeoutError:
             if best.get("squad_code"):
                 return best
@@ -391,6 +421,7 @@ async def heartbeat_loop(accounts_ref, stop_evt):
                         pass
         try:
             await asyncio.wait_for(stop_evt.wait(), timeout=HEARTBEAT_INTERVAL)
+            return
         except asyncio.TimeoutError:
             pass
 
@@ -416,7 +447,7 @@ async def rotate_team(acc):
     except Exception:
         return None
 
-    info = await read_0500(on_r, timeout=15.0)
+    info = await read_0500(on_r, timeout=6.0)
     if not info or not info.get("squad_code"):
         return None
 
@@ -424,7 +455,7 @@ async def rotate_team(acc):
     try:
         on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
         await on_w.drain()
-        await asyncio.sleep(0.2)
+        await asyncio.sleep(0.05)
     except Exception:
         pass
     return code
@@ -432,9 +463,16 @@ async def rotate_team(acc):
 
 async def leader_rotator(leader_idx, accounts_ref, stop_evt):
     while not stop_evt.is_set():
-        candidates = [a for a in accounts_ref if not a.get("busy") and not a["lock"].locked()]
+        candidates = [
+            a for a in accounts_ref if not a.get("busy") and not a["lock"].locked()
+        ]
         if not candidates:
-            await asyncio.sleep(1.0)
+            push_log(
+                "LIVE",
+                f"[L{leader_idx+1}] đang chờ bot rảnh để xoay code...",
+                level="info",
+            )
+            await asyncio.sleep(0.4)
             continue
 
         acc = random.choice(candidates)
@@ -447,8 +485,14 @@ async def leader_rotator(leader_idx, accounts_ref, stop_evt):
                     STATE.codes[leader_idx] = code
                 STATE.code_generation += 1
                 log_rotator(leader_idx, code)
-        except Exception:
-            pass
+            else:
+                push_log(
+                    f"L{leader_idx+1}",
+                    f"xoay code chưa nhận được mã từ {acc.get('nickname', acc['uid'])}",
+                    level="warn",
+                )
+        except Exception as e:
+            push_log(f"L{leader_idx+1}", f"lỗi xoay code: {type(e).__name__}", level="err")
         finally:
             acc["busy"] = False
 
@@ -478,7 +522,9 @@ async def leader_supervisor(accounts_ref, stop_evt):
 
         for idx in range(n_leader):
             if idx not in tasks or tasks[idx].done():
-                tasks[idx] = asyncio.create_task(leader_rotator(idx, accounts_ref, stop_evt))
+                tasks[idx] = asyncio.create_task(
+                    leader_rotator(idx, accounts_ref, stop_evt)
+                )
 
         await asyncio.sleep(LEADER_SUPERVISOR_INTERVAL)
     for t in tasks.values():
@@ -505,7 +551,7 @@ async def try_join_once(acc, candidate):
     except Exception:
         return False, None
 
-    info = await read_0500(on_r, timeout=3.0)
+    info = await read_0500(on_r, timeout=1.6)
     if not info or not info.get("owner_uid"):
         return False, None
     if info.get("squad_code", "") != candidate:
@@ -513,7 +559,7 @@ async def try_join_once(acc, candidate):
     return True, info
 
 
-async def do_chat(acc, info, cfg, send_chat=True, send_ghost=True, custom_chat_msg=None):
+async def do_chat(acc, info, cfg):
     on_w = acc["on_w"]
     ch_w = acc["ch_w"]
     acc_id, rc, key, iv = acc["acc_id"], acc["rc"], acc["key"], acc["iv"]
@@ -524,36 +570,30 @@ async def do_chat(acc, info, cfg, send_chat=True, send_ghost=True, custom_chat_m
 
     chat_ok = False
     ghost_ok = False
-    msg_to_send = custom_chat_msg if (custom_chat_msg is not None and str(custom_chat_msg).strip()) else cfg["chat"]
 
-    # 1. chat squad trước khi rời team
-    if send_chat:
-        auth_val = str(chat_int) if chat_int else chat_channel
-        if ch_w and not ch_w.is_closing() and auth_val and owner:
-            try:
-                ch_w.write(ttoan.auth_chat(3, owner, auth_val, key, iv))
+    auth_val = str(chat_int) if chat_int else chat_channel
+    if ch_w and auth_val and owner:
+        try:
+            ch_w.write(ttoan.auth_chat(3, owner, auth_val, key, iv))
+            await ch_w.drain()
+            await asyncio.sleep(T_AUTH_CHAT)
+            chat_pkt = ttoan.send_chat_squad(cfg["chat"], owner, 0, key, iv)
+            if chat_pkt:
+                ch_w.write(chat_pkt)
                 await ch_w.drain()
-                await asyncio.sleep(T_AUTH_CHAT)
-                chat_pkt = ttoan.send_chat_squad(msg_to_send, owner, 0, key, iv)
-                if chat_pkt:
-                    ch_w.write(chat_pkt)
-                    await ch_w.drain()
-                    chat_ok = True
-                    await asyncio.sleep(T_CHAT_SEND)
-            except Exception:
-                pass
+                chat_ok = True
+                await asyncio.sleep(T_CHAT_SEND)
+        except Exception:
+            pass
 
-    # 2. leave team
     try:
-        if on_w and not on_w.is_closing():
-            on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
-            await on_w.drain()
-            await asyncio.sleep(T_EXIT)
+        on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
+        await on_w.drain()
+        await asyncio.sleep(T_EXIT)
     except Exception:
         pass
 
-    # 3. quit chat
-    if ch_w and not ch_w.is_closing() and owner:
+    if ch_w and owner:
         try:
             ch_w.write(ttoan.quit_chat(owner, key, iv))
             await ch_w.drain()
@@ -561,18 +601,17 @@ async def do_chat(acc, info, cfg, send_chat=True, send_ghost=True, custom_chat_m
         except Exception:
             pass
 
-    # 4. GHOST — gửi SAU khi leave team
-    if send_ghost and on_w and not on_w.is_closing() and owner and secret_code:
+    if on_w and owner and secret_code:
         try:
             ghost_pkt = ttoan.ghost_name(owner, cfg["ghost"], secret_code, key, iv)
             on_w.write(ghost_pkt)
             await on_w.drain()
             ghost_ok = True
-            await asyncio.sleep(0.15)
+            await asyncio.sleep(0.05)
         except Exception:
             pass
 
-    return chat_ok, ghost_ok, msg_to_send
+    return chat_ok, ghost_ok
 
 
 async def spam_cycle(acc, cfg, worker_id):
@@ -610,15 +649,16 @@ async def spam_cycle(acc, cfg, worker_id):
             continue
 
         STATE.total_join_success += 1
-        chat_ok, ghost_ok, _ = await do_chat(acc, info, cfg, send_chat=True, send_ghost=True)
+        push_log(
+            f"W{worker_id:03d}",
+            f"{nick} | {candidate} → join code success (owner={info.get('owner_uid')})",
+            level="ok",
+        )
+        chat_ok, ghost_ok = await do_chat(acc, info, cfg)
         if chat_ok:
             STATE.total_spam_sent += 1
-        else:
-            STATE.total_chat_failed += 1
         if ghost_ok:
             STATE.total_ghost_sent += 1
-        else:
-            STATE.total_ghost_failed += 1
 
         detail = "+".join([x for x, k in [("chat", chat_ok), ("ghost", ghost_ok)] if k])
         log_join(worker_id, nick, candidate, True, detail or "join")
@@ -631,10 +671,10 @@ async def worker_loop(acc, worker_id, cfg, stop_evt):
         async with STATE.codes_lock:
             has_codes = bool(STATE.codes)
         if not has_codes:
-            await asyncio.sleep(0.5)
+            await asyncio.sleep(0.25)
             continue
         if acc.get("busy"):
-            await asyncio.sleep(0.05)
+            await asyncio.sleep(0.02)
             continue
 
         acc["busy"] = True
@@ -652,6 +692,19 @@ async def worker_loop(acc, worker_id, cfg, stop_evt):
         await asyncio.sleep(MEMBER_WAIT_AFTER_OUT)
 
 
+async def live_pulse_loop(stop_evt):
+    while not stop_evt.is_set():
+        try:
+            await asyncio.wait_for(stop_evt.wait(), timeout=LIVE_PULSE_INTERVAL)
+            return
+        except asyncio.TimeoutError:
+            push_log(
+                "LIVE",
+                f"BOT={len(accounts_ref_global)} | Gen={STATE.code_generation} | Attempts={STATE.total_join_attempts} | Success={STATE.total_join_success} | Fail={STATE.total_join_fail}",
+                level="info",
+            )
+
+
 async def stats_loop(stop_evt):
     while not stop_evt.is_set():
         try:
@@ -663,10 +716,7 @@ async def stats_loop(stop_evt):
 
 async def api_ping_loop(stop_evt):
     timeout = ClientTimeout(
-        total=30.0,
-        connect=10.0,
-        sock_connect=10.0,
-        sock_read=20.0,
+        total=30.0, connect=10.0, sock_connect=10.0, sock_read=20.0
     )
 
     async with ClientSession(timeout=timeout) as session:
@@ -674,7 +724,9 @@ async def api_ping_loop(stop_evt):
             started = time.monotonic()
 
             try:
-                async with session.get(API_PING_URL, allow_redirects=True) as resp:
+                async with session.get(
+                    API_PING_URL, allow_redirects=True
+                ) as resp:
                     elapsed = (time.monotonic() - started) * 1000
                     await resp.read()
 
@@ -715,7 +767,9 @@ async def api_ping_loop(stop_evt):
                 )
 
             try:
-                await asyncio.wait_for(stop_evt.wait(), timeout=API_PING_INTERVAL)
+                await asyncio.wait_for(
+                    stop_evt.wait(), timeout=API_PING_INTERVAL
+                )
                 return
             except asyncio.TimeoutError:
                 pass
@@ -736,7 +790,6 @@ async def file_watcher(accounts_ref, spawn_worker, login_sem, stop_evt):
                 accounts_ref.append(acc)
                 worker_counter[0] += 1
                 wid = worker_counter[0]
-                acc["worker_id"] = wid
                 log_login(uid, True, acc["nickname"][:20])
                 spawn_worker(acc, wid)
         finally:
@@ -766,7 +819,11 @@ async def file_watcher(accounts_ref, spawn_worker, login_sem, stop_evt):
             await asyncio.sleep(WATCH_INTERVAL)
             continue
 
-        new_accs = [(u, p) for u, p in accs.items() if u not in known_uids and u not in pending_logins][:slots]
+        new_accs = [
+            (u, p)
+            for u, p in accs.items()
+            if u not in known_uids and u not in pending_logins
+        ][:slots]
         if not new_accs:
             await asyncio.sleep(WATCH_INTERVAL)
             continue
@@ -793,197 +850,210 @@ async def file_watcher(accounts_ref, spawn_worker, login_sem, stop_evt):
         await asyncio.sleep(WATCH_INTERVAL)
 
 
-def build_bots_snapshot():
-    leader_uids = set()
-    for idx, code in STATE.codes.items():
-        if code and accounts_ref_global:
-            leader_uids.add(accounts_ref_global[idx % len(accounts_ref_global)].get("acc_id"))
-
-    bots = []
-    busy_count = 0
-    idle_count = 0
-    chat_ready_count = 0
-
-    for i, acc in enumerate(list(accounts_ref_global), start=1):
-        on_w = acc.get("on_w")
-        ch_w = acc.get("ch_w")
-        has_online = bool(on_w and not on_w.is_closing())
-        has_chat = bool(ch_w and not ch_w.is_closing())
-        is_busy = bool(acc.get("busy") or (acc.get("lock") and acc["lock"].locked()))
-        status = "online" if has_online else "offline"
-
-        if has_online:
-            if is_busy:
-                busy_count += 1
-            else:
-                idle_count += 1
-        if has_chat:
-            chat_ready_count += 1
-
-        bots.append({
-            "index": acc.get("worker_id", i),
-            "uid": str(acc.get("uid", "")),
-            "acc_id": acc.get("acc_id"),
-            "nickname": acc.get("nickname", ""),
-            "region": acc.get("region", "VN"),
-            "has_online": has_online,
-            "has_chat": has_chat,
-            "busy": is_busy,
-            "is_leader": acc.get("acc_id") in leader_uids,
-            "status": status,
-        })
-
-    return bots, idle_count, busy_count, chat_ready_count
-
-
 # ==========================================
 # API NỘI BỘ
 # ==========================================
 async def handle_index_or_panel(request):
     if os.path.exists(INDEX_FILE):
         with open(INDEX_FILE, "r", encoding="utf-8") as f:
-            return web.Response(text=f.read(), content_type="text/html", charset="utf-8")
-    return web.Response(text="<h1>Thiếu file index.html</h1>", status=404, content_type="text/html")
+            return web.Response(
+                text=f.read(), content_type="text/html", charset="utf-8"
+            )
+    return web.Response(
+        text="<h1>Thiếu file index.html</h1>", status=404, content_type="text/html"
+    )
 
 
 async def handle_stats(request):
     elapsed = time.time() - STATE.start_time
-    bots, idle_count, busy_count, chat_ready_count = build_bots_snapshot()
-    online_bots = sum(1 for b in bots if b["status"] == "online")
-    return web.json_response({
-        "ok": True,
-        "bot_online": online_bots,
-        "idle_bots": idle_count,
-        "busy_bots": busy_count,
-        "chat_ready_bots": chat_ready_count,
-        "leaders": len(STATE.codes),
-        "codes": STATE.codes,
-        "gen": STATE.code_generation,
-        "join_success": STATE.total_join_success,
-        "join_fail": STATE.total_join_fail,
-        "join_attempts": STATE.total_join_attempts,
-        "spam_sent": STATE.total_spam_sent,
-        "chat_failed": STATE.total_chat_failed,
-        "ghost_sent": STATE.total_ghost_sent,
-        "ghost_failed": STATE.total_ghost_failed,
-        "uptime": format_uptime(elapsed),
-        "uptime_sec": int(elapsed),
-        "bots": bots,
-        "logs": list(STATE.logs),
-    })
+    return web.json_response(
+        {
+            "ok": True,
+            "bot_online": len(accounts_ref_global),
+            "leaders": len(STATE.codes),
+            "codes": STATE.codes,
+            "gen": STATE.code_generation,
+            "join_success": STATE.total_join_success,
+            "join_fail": STATE.total_join_fail,
+            "join_attempts": STATE.total_join_attempts,
+            "spam_sent": STATE.total_spam_sent,
+            "ghost_sent": STATE.total_ghost_sent,
+            "uptime": format_uptime(elapsed),
+            "uptime_sec": int(elapsed),
+            "logs": list(STATE.logs),
+        }
+    )
 
 
-async def _run_single_tc_action(tc: str, send_chat: bool, send_ghost: bool, custom_msg=None):
-    candidates = [
-        a for a in accounts_ref_global
-        if not a.get("busy") and not a["lock"].locked() and a.get("on_w") and not a["on_w"].is_closing()
-    ]
-    if not candidates:
-        return 409, {"ok": False, "msg": "Không có bot rảnh", "teamcode": tc}
+async def handle_log_stream(request):
+    resp = web.StreamResponse(
+        status=200,
+        reason="OK",
+        headers={
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+    await resp.prepare(request)
 
-    acc = random.choice(candidates)
-    cfg = load_config()
-    acc["busy"] = True
+    q = asyncio.Queue(maxsize=1000)
+    STATE.subscribers.add(q)
     try:
-        async with acc["lock"]:
-            on_r, on_w = acc["on_r"], acc["on_w"]
-            acc_id, rc, key, iv = acc["acc_id"], acc["rc"], acc["key"], acc["iv"]
-            try:
-                on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
-                await on_w.drain()
-                await asyncio.sleep(T_LEAVE_OLD)
-            except Exception:
-                pass
-            try:
-                on_w.write(ttoan.join_code(tc, rc, key, iv))
-                await on_w.drain()
-            except Exception as e:
-                return 500, {"ok": False, "msg": f"join err: {e}", "teamcode": tc}
-
-            info = await read_0500(on_r, timeout=8.0)
-            if not info or not info.get("owner_uid"):
-                try:
-                    on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
-                    await on_w.drain()
-                except Exception:
-                    pass
-                return 404, {"ok": False, "msg": "Không bắt được owner", "teamcode": tc}
-
-            owner = int(info.get("owner_uid"))
-            squad_code = info.get("squad_code", "")
-            chat_ok, ghost_ok, sent_msg = await do_chat(
-                acc, info, cfg,
-                send_chat=send_chat,
-                send_ghost=send_ghost,
-                custom_chat_msg=custom_msg,
+        for item in list(STATE.logs)[-100:]:
+            payload = f"data: {json.dumps(item, ensure_ascii=False)}\n\n".encode(
+                "utf-8"
             )
+            await resp.write(payload)
 
-            if send_chat:
-                if chat_ok:
-                    STATE.total_spam_sent += 1
-                else:
-                    STATE.total_chat_failed += 1
-            if send_ghost:
-                if ghost_ok:
-                    STATE.total_ghost_sent += 1
-                else:
-                    STATE.total_ghost_failed += 1
-
-            tag = "CHAT" if send_chat and not send_ghost else ("GHOST" if send_ghost and not send_chat else "CHAT")
-            termux_print(
-                f"{C.GRAY}{ts()}{C.RESET} {C.CYAN}[{tag}]{C.RESET} TC={tc} → chat={'OK' if chat_ok else 'FAIL'}, ghost={'OK' if ghost_ok else 'FAIL'} (owner={owner})",
-                tag=tag,
-                level="ok" if (chat_ok or ghost_ok) else "warn",
+        while True:
+            item = await q.get()
+            payload = f"data: {json.dumps(item, ensure_ascii=False)}\n\n".encode(
+                "utf-8"
             )
-
-            ok_flag = chat_ok if (send_chat and not send_ghost) else (ghost_ok if (send_ghost and not send_chat) else (chat_ok or ghost_ok))
-            return 200, {
-                "ok": ok_flag,
-                "uid": str(acc["uid"]),
-                "acc_id": str(acc_id),
-                "nickname": acc.get("nickname", ""),
-                "teamcode": tc,
-                "owner_uid": owner,
-                "squad_code": squad_code,
-                "chat_sent": chat_ok,
-                "ghost_sent": ghost_ok,
-                "message_sent": sent_msg,
-                "msg": "" if ok_flag else "Gửi thất bại",
-            }
+            await resp.write(payload)
+    except (asyncio.CancelledError, ConnectionResetError):
+        pass
     finally:
-        acc["busy"] = False
-
-
-async def handle_test_chat(request):
-    try:
-        body = await request.json()
-    except Exception:
-        body = {}
-    tc = str(body.get("tc", "")).strip()
-    custom_msg = body.get("message")
-    if not tc or not tc.isdigit():
-        return web.json_response({"ok": False, "msg": "TeamCode phải là dãy chữ số"}, status=400)
-    async with CHAT_LOCK:
-        code, payload = await _run_single_tc_action(tc, send_chat=True, send_ghost=False, custom_msg=custom_msg)
-        return web.json_response(payload, status=code)
+        STATE.subscribers.discard(q)
+    return resp
 
 
 async def handle_chat(request):
     tc = request.query.get("tc", "").strip()
     if not tc or not tc.isdigit():
-        return web.json_response({"ok": False, "msg": "Format: /chat?tc=1234567"}, status=400)
+        return web.json_response({"ok": False, "msg": "Format: /chat?tc=1234567"})
     async with CHAT_LOCK:
-        code, payload = await _run_single_tc_action(tc, send_chat=True, send_ghost=False)
-        return web.json_response(payload, status=code)
+        candidates = [
+            a
+            for a in accounts_ref_global
+            if not a.get("busy") and not a["lock"].locked()
+        ]
+        if not candidates:
+            return web.json_response({"ok": False, "msg": "no free bot"})
+        acc = random.choice(candidates)
+        cfg = load_config()
+        acc["busy"] = True
+        try:
+            async with acc["lock"]:
+                on_r, on_w = acc["on_r"], acc["on_w"]
+                acc_id, rc, key, iv = acc["acc_id"], acc["rc"], acc["key"], acc["iv"]
+                try:
+                    on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
+                    await on_w.drain()
+                    await asyncio.sleep(T_LEAVE_OLD)
+                except Exception:
+                    pass
+                try:
+                    on_w.write(ttoan.join_code(tc, rc, key, iv))
+                    await on_w.drain()
+                except Exception as e:
+                    return web.json_response({"ok": False, "msg": f"join err: {e}"})
+                info = await read_0500(on_r, timeout=4.0)
+                if not info or not info.get("owner_uid"):
+                    try:
+                        on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
+                        await on_w.drain()
+                    except Exception:
+                        pass
+                    return web.json_response(
+                        {"ok": False, "msg": "không bắt được owner"}
+                    )
+                owner = int(info.get("owner_uid"))
+                squad_code = info.get("squad_code", "")
+                chat_ok, ghost_ok = await do_chat(acc, info, cfg)
+                if chat_ok:
+                    STATE.total_spam_sent += 1
+                if ghost_ok:
+                    STATE.total_ghost_sent += 1
+                termux_print(
+                    f"{C.GRAY}{ts()}{C.RESET} {C.CYAN}[CHAT]{C.RESET} TC={tc} → chat={'OK' if chat_ok else 'FAIL'}, ghost={'OK' if ghost_ok else 'FAIL'} (owner={owner})",
+                    tag="CHAT",
+                    level="ok" if (chat_ok or ghost_ok) else "warn",
+                )
+                return web.json_response(
+                    {
+                        "ok": True,
+                        "uid": str(acc_id),
+                        "nickname": acc.get("nickname", ""),
+                        "teamcode": tc,
+                        "owner_uid": owner,
+                        "squad_code": squad_code,
+                        "chat_sent": chat_ok,
+                        "ghost_sent": ghost_ok,
+                    }
+                )
+        finally:
+            acc["busy"] = False
 
 
 async def handle_ghost(request):
     tc = request.query.get("tc", "").strip()
     if not tc or not tc.isdigit():
-        return web.json_response({"ok": False, "msg": "Format: /ghost?tc=1234567"}, status=400)
+        return web.json_response({"ok": False, "msg": "Format: /ghost?tc=1234567"})
     async with GHOST_LOCK:
-        code, payload = await _run_single_tc_action(tc, send_chat=False, send_ghost=True)
-        return web.json_response(payload, status=code)
+        candidates = [
+            a
+            for a in accounts_ref_global
+            if not a.get("busy") and not a["lock"].locked()
+        ]
+        if not candidates:
+            return web.json_response({"ok": False, "msg": "no free bot"})
+        acc = random.choice(candidates)
+        cfg = load_config()
+        acc["busy"] = True
+        try:
+            async with acc["lock"]:
+                on_r, on_w = acc["on_r"], acc["on_w"]
+                acc_id, rc, key, iv = acc["acc_id"], acc["rc"], acc["key"], acc["iv"]
+                try:
+                    on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
+                    await on_w.drain()
+                    await asyncio.sleep(T_LEAVE_OLD)
+                except Exception:
+                    pass
+                try:
+                    on_w.write(ttoan.join_code(tc, rc, key, iv))
+                    await on_w.drain()
+                except Exception as e:
+                    return web.json_response({"ok": False, "msg": f"join err: {e}"})
+                info = await read_0500(on_r, timeout=4.0)
+                if not info or not info.get("owner_uid"):
+                    try:
+                        on_w.write(ttoan.leave_team(acc_id, rc, key, iv))
+                        await on_w.drain()
+                    except Exception:
+                        pass
+                    return web.json_response(
+                        {"ok": False, "msg": "không bắt được owner"}
+                    )
+                owner = int(info.get("owner_uid"))
+                squad_code = info.get("squad_code", "")
+                chat_ok, ghost_ok = await do_chat(acc, info, cfg)
+                if chat_ok:
+                    STATE.total_spam_sent += 1
+                if ghost_ok:
+                    STATE.total_ghost_sent += 1
+                termux_print(
+                    f"{C.GRAY}{ts()}{C.RESET} {C.CYAN}[GHOST]{C.RESET} TC={tc} → chat={'OK' if chat_ok else 'FAIL'}, ghost={'OK' if ghost_ok else 'FAIL'} (owner={owner})",
+                    tag="GHOST",
+                    level="ok" if (chat_ok or ghost_ok) else "warn",
+                )
+                return web.json_response(
+                    {
+                        "ok": True,
+                        "uid": str(acc_id),
+                        "nickname": acc.get("nickname", ""),
+                        "teamcode": tc,
+                        "owner_uid": owner,
+                        "squad_code": squad_code,
+                        "chat_sent": chat_ok,
+                        "ghost_sent": ghost_ok,
+                    }
+                )
+        finally:
+            acc["busy"] = False
 
 
 async def start_http_server():
@@ -992,16 +1062,33 @@ async def start_http_server():
     app.router.add_get("/panel", handle_index_or_panel)
     app.router.add_get("/index.html", handle_index_or_panel)
     app.router.add_get("/stats", handle_stats)
-    app.router.add_post("/test_chat", handle_test_chat)
+    app.router.add_get("/logs/stream", handle_log_stream)
     app.router.add_get("/chat", handle_chat)
     app.router.add_get("/ghost", handle_ghost)
     runner = web.AppRunner(app)
     await runner.setup()
     site = web.TCPSite(runner, HTTP_HOST, HTTP_PORT)
     await site.start()
-    termux_print(f"{C.GREEN}[HTTP]{C.RESET} Panel: http://127.0.0.1:{HTTP_PORT}/", tag="HTTP", level="ok")
-    termux_print(f"{C.GREEN}[HTTP]{C.RESET} Chat:  http://127.0.0.1:{HTTP_PORT}/chat?tc=TEAMCODE", tag="HTTP", level="ok")
-    termux_print(f"{C.GREEN}[HTTP]{C.RESET} Ghost: http://127.0.0.1:{HTTP_PORT}/ghost?tc=TEAMCODE", tag="HTTP", level="ok")
+    termux_print(
+        f"{C.GREEN}[HTTP]{C.RESET} Panel: http://127.0.0.1:{HTTP_PORT}/",
+        tag="HTTP",
+        level="ok",
+    )
+    termux_print(
+        f"{C.GREEN}[HTTP]{C.RESET} Stream: http://127.0.0.1:{HTTP_PORT}/logs/stream",
+        tag="HTTP",
+        level="ok",
+    )
+    termux_print(
+        f"{C.GREEN}[HTTP]{C.RESET} Chat:  http://127.0.0.1:{HTTP_PORT}/chat?tc=TEAMCODE",
+        tag="HTTP",
+        level="ok",
+    )
+    termux_print(
+        f"{C.GREEN}[HTTP]{C.RESET} Ghost: http://127.0.0.1:{HTTP_PORT}/ghost?tc=TEAMCODE",
+        tag="HTTP",
+        level="ok",
+    )
 
 
 async def main():
@@ -1010,18 +1097,38 @@ async def main():
 
     accs = load_accounts()
     if len(accs) > 0:
-        termux_print(f"{C.CYAN}[ACC]{C.RESET} {len(accs)} acc trong {AC_FILENAME}", tag="ACC", level="info")
+        termux_print(
+            f"{C.CYAN}[ACC]{C.RESET} {len(accs)} acc trong {AC_FILENAME}",
+            tag="ACC",
+            level="info",
+        )
     else:
-        termux_print(f"{C.CYAN}[ACC]{C.RESET} 0 acc trong {AC_FILENAME}", tag="ACC", level="info")
+        termux_print(
+            f"{C.CYAN}[ACC]{C.RESET} 0 acc trong {AC_FILENAME}",
+            tag="ACC",
+            level="info",
+        )
 
     termux_print(
         f"{C.CYAN}[CFG]{C.RESET} Chat: {cfg['chat'][:60].replace(chr(10), ' | ')} | Ghost: {cfg['ghost'][:60].replace(chr(10), ' | ')}",
         tag="CFG",
         level="info",
     )
-    termux_print(f"{C.MAGENTA}[SYS]{C.RESET} Logic dò code: xxxxx[suffix] (1/100000)", tag="SYS", level="rotator")
-    termux_print(f"{C.MAGENTA}[SYS]{C.RESET} Đổi code mỗi {ROTATOR_INTERVAL}s", tag="SYS", level="rotator")
-    termux_print(f"{C.MAGENTA}[SYS]{C.RESET} API ping: {API_PING_URL} mỗi {int(API_PING_INTERVAL)}s", tag="SYS", level="info")
+    termux_print(
+        f"{C.MAGENTA}[SYS]{C.RESET} Logic dò code: xxxxx[suffix] (1/100000)",
+        tag="SYS",
+        level="rotator",
+    )
+    termux_print(
+        f"{C.MAGENTA}[SYS]{C.RESET} Đổi code mỗi {ROTATOR_INTERVAL}s",
+        tag="SYS",
+        level="rotator",
+    )
+    termux_print(
+        f"{C.MAGENTA}[SYS]{C.RESET} API ping: {API_PING_URL} mỗi {int(API_PING_INTERVAL)}s",
+        tag="SYS",
+        level="info",
+    )
 
     stop_evt = asyncio.Event()
     stop_flag = stop_evt
@@ -1034,39 +1141,51 @@ async def main():
         t = asyncio.create_task(worker_loop(acc, wid, cfg, stop_evt))
         worker_tasks.append(t)
 
-    watcher_task = asyncio.create_task(file_watcher(accounts_ref, spawn_worker, login_sem, stop_evt))
-    supervisor_task = asyncio.create_task(leader_supervisor(accounts_ref, stop_evt))
+    watcher_task = asyncio.create_task(
+        file_watcher(accounts_ref, spawn_worker, login_sem, stop_evt)
+    )
+    supervisor_task = asyncio.create_task(
+        leader_supervisor(accounts_ref, stop_evt)
+    )
     hb_task = asyncio.create_task(heartbeat_loop(accounts_ref, stop_evt))
+    pulse_task = asyncio.create_task(live_pulse_loop(stop_evt))
     stats_task = asyncio.create_task(stats_loop(stop_evt))
     api_task = asyncio.create_task(api_ping_loop(stop_evt))
 
     try:
         await start_http_server()
     except Exception as e:
-        termux_print(f"{C.RED}[HTTP] Không start được: {e}{C.RESET}", tag="HTTP", level="err")
+        termux_print(
+            f"{C.RED}[HTTP] Không start được: {e}{C.RESET}", tag="HTTP", level="err"
+        )
 
     try:
-        await asyncio.gather(watcher_task, supervisor_task, hb_task, stats_task, api_task, return_exceptions=True)
+        await asyncio.gather(
+            watcher_task,
+            supervisor_task,
+            hb_task,
+            pulse_task,
+            stats_task,
+            api_task,
+            return_exceptions=True,
+        )
     except asyncio.CancelledError:
         pass
     finally:
         stop_evt.set()
-        for t in [watcher_task, supervisor_task, hb_task, stats_task, api_task] + worker_tasks:
+        for t in [
+            watcher_task,
+            supervisor_task,
+            hb_task,
+            pulse_task,
+            stats_task,
+            api_task,
+        ] + worker_tasks:
             if not t.done():
                 t.cancel()
         for acc in accounts_ref:
             close_acc_sync(acc)
         print_stats()
-
-
-def close_acc_sync(acc):
-    for w_key in ("on_w", "ch_w"):
-        w = acc.get(w_key)
-        if w:
-            try:
-                w.close()
-            except Exception:
-                pass
 
 
 if __name__ == "__main__":
