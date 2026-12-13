@@ -59,7 +59,6 @@
       margin: 0 auto;
     }
 
-    /* Topbar */
     .topbar {
       display: flex;
       flex-wrap: wrap;
@@ -160,7 +159,6 @@
       50% { opacity: 0.45; transform: scale(0.85); }
     }
 
-    /* KPI Grid */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -249,7 +247,6 @@
       flex-wrap: wrap;
     }
 
-    /* Test Chat Bar */
     .test-chat-bar {
       background: var(--surface);
       backdrop-filter: blur(12px);
@@ -330,7 +327,6 @@
       background: var(--red-soft);
     }
 
-    /* Active Codes Strip */
     .codes-bar {
       display: flex;
       flex-wrap: wrap;
@@ -361,7 +357,6 @@
       font-size: 12px;
     }
 
-    /* Main Workspace Grid */
     .workspace {
       display: grid;
       grid-template-columns: 1.15fr 1fr;
@@ -459,7 +454,6 @@
       box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
     }
 
-    /* Bot Roster Table */
     .roster-wrap {
       flex: 1;
       overflow: auto;
@@ -542,7 +536,6 @@
       font-size: 13px;
     }
 
-    /* Terminal */
     .terminal {
       flex: 1;
       overflow-y: auto;
@@ -953,8 +946,7 @@
 
     btnCopyLog.addEventListener("click", async () => {
       const visibleLogs = allLogs.filter(item => item.id > clearedBeforeId);
-      const text = visibleLogs.map(item => `[${item.time}] [${item.tag}] ${item.message}`).join("
-");
+      const text = visibleLogs.map(item => `[${item.time}] [${item.tag}] ${item.message}`).join("\n");
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
