@@ -45,10 +45,9 @@ MAX_RECENT_JOINS = 20
 STATS_INTERVAL = 30.0
 WATCH_INTERVAL = 0.25
 
-PROBE_LOG_EVERY = 2
 CONSOLE_THROTTLE_SEC = 0.005
 
-API_PING_URL = "https://hjzan.onrender.com/stats"
+API_PING_URL = "https://zanhahadcm.onrender.com/stats"
 API_PING_INTERVAL = 300.0
 
 T_LEAVE_OLD = 0.02
@@ -207,22 +206,15 @@ def log_login(uid, ok, nick=""):
         )
 
 
-def log_join(worker_id, nick, code, ok, detail=""):
+def log_join_hit(worker_id, nick, code, detail=""):
     wtag = f"[W{worker_id:03d}]"
     nk = nick[:10].ljust(10)
-    if ok:
-        termux_print(
-            f"{C.GRAY}{ts()}{C.RESET} {C.GREEN}{wtag} {nk} {code}  ✓  {detail}{C.RESET}",
-            tag=f"W{worker_id:03d}",
-            level="ok",
-            force_console=True,
-        )
-    else:
-        termux_print(
-            f"{C.GRAY}{ts()}{C.RESET} {C.RED}{wtag} {nk} {code}  ✗  {detail}{C.RESET}",
-            tag=f"W{worker_id:03d}",
-            level="err",
-        )
+    termux_print(
+        f"{C.GRAY}{ts()}{C.RESET} {C.GREEN}{wtag} {nk} {code}  ✓  {detail}{C.RESET}",
+        tag=f"W{worker_id:03d}",
+        level="ok",
+        force_console=True,
+    )
 
 
 def print_stats():
@@ -705,7 +697,6 @@ async def spam_cycle(acc, cfg, worker_id):
     codes_set = set(codes)
     my_gen = STATE.code_generation
     nick = acc.get("nickname", acc["uid"][:10])
-    local_attempts = 0
 
     for _ in range(MAX_TRIES_PER_GEN):
         if STATE.code_generation != my_gen:
@@ -713,7 +704,6 @@ async def spam_cycle(acc, cfg, worker_id):
 
         candidate = await pick_candidate(codes, codes_set)
         STATE.total_join_attempts += 1
-        local_attempts += 1
 
         t0 = time.monotonic()
         ok, info = await try_join_once(acc, candidate, read_timeout=READ_0500_PROBE_TIMEOUT)
@@ -724,9 +714,6 @@ async def spam_cycle(acc, cfg, worker_id):
                 if len(STATE.failed_codes) >= MAX_FAILED_CACHE:
                     STATE.failed_codes.clear()
                 STATE.failed_codes.add(candidate)
-
-            if local_attempts % PROBE_LOG_EVERY == 0:
-                log_join(worker_id, nick, candidate, False, f"miss #{STATE.total_join_fail}")
             continue
 
         if not info.get("secret_code") or not info.get("owner_uid"):
@@ -758,7 +745,7 @@ async def spam_cycle(acc, cfg, worker_id):
 
         detail = "+".join([x for x, k in [("chat", chat_ok), ("ghost", ghost_ok)] if k]) or "join"
         record_join_hit(candidate, nick, worker_id=worker_id, detail=detail, elapsed_ms=elapsed_ms)
-        log_join(worker_id, nick, candidate, True, f"{detail} ({elapsed_ms}ms) | HIT#{STATE.total_join_success}")
+        log_join_hit(worker_id, nick, candidate, f"{detail} ({elapsed_ms}ms) | HIT#{STATE.total_join_success}")
         return "success"
 
     return "exhausted"
