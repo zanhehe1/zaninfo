@@ -902,70 +902,32 @@
       botTbody.innerHTML = rowsHtml;
     }
 
-    // Chỉ hiển thị log JOIN thành công do log_join() của backend phát ra.
-    // Append theo ID để log mới xuất hiện liên tục, không render lại toàn bộ terminal.
-    let lastRenderedLogId = 0;
-
-    function isSuccessfulJoinLog(item) {
-      return item &&
-        /^W\d+$/i.test(String(item.tag || "")) &&
-        String(item.level || "").toLowerCase() === "ok" &&
-        /✓/.test(String(item.message || ""));
-    }
-
     function renderLogs() {
-      const visible = allLogs
-        .filter(item => Number(item.id) > clearedBeforeId && isSuccessfulJoinLog(item))
-        .sort((a, b) => Number(a.id) - Number(b.id));
+      const filtered = allLogs.filter(item => item.id > clearedBeforeId);
+      document.getElementById("log-count-badge").textContent = filtered.length;
 
-      document.getElementById("log-count-badge").textContent = visible.length;
-
-      if (visible.length === 0) {
-        if (!termBody.children.length || !termBody.querySelector(".log-line")) {
-          termBody.innerHTML =
-            '<div class="log-line"><span class="log-time">[--:--:--]</span><span class="log-tag">[JOIN]</span><span class="log-msg">Đang chờ lượt join thành công...</span></div>';
-        }
+      if (filtered.length === 0) {
+        termBody.innerHTML = '<div class="log-line"><span class="log-time">[--:--:--]</span><span class="log-tag">[SYS]</span><span class="log-msg">Chưa có log mới...</span></div>';
         return;
       }
 
-      // Nếu server khởi động lại hoặc log ID bị reset, dựng lại danh sách hiện có.
-      const newestId = Number(visible[visible.length - 1].id) || 0;
-      if (newestId < lastRenderedLogId) {
-        termBody.replaceChildren();
-        lastRenderedLogId = 0;
-      }
-
       const fragment = document.createDocumentFragment();
-      for (const item of visible) {
-        const id = Number(item.id) || 0;
-        if (id <= lastRenderedLogId) continue;
-
+      filtered.forEach(item => {
+        const lvlClass = `lvl-${item.level || "info"}`;
         const div = document.createElement("div");
-        div.className = "log-line lvl-ok";
+        div.className = `log-line ${lvlClass}`;
         div.innerHTML = `
           <span class="log-time">[${esc(item.time)}]</span>
           <span class="log-tag">[${esc(item.tag)}]</span>
           <span class="log-msg">${esc(item.message)}</span>
         `;
         fragment.appendChild(div);
-        lastRenderedLogId = Math.max(lastRenderedLogId, id);
-      }
+      });
 
-      if (fragment.childNodes.length) {
-        // Bỏ dòng chờ ban đầu trước khi thêm log đầu tiên.
-        const placeholder = termBody.querySelector(".log-line");
-        if (placeholder && placeholder.textContent.includes("Đang chờ lượt join")) {
-          termBody.replaceChildren();
-        }
-        termBody.appendChild(fragment);
+      termBody.replaceChildren(fragment);
+      if (autoScroll) {
+        termBody.scrollTop = termBody.scrollHeight;
       }
-
-      // Giới hạn DOM để terminal không nặng dần khi chạy lâu.
-      while (termBody.children.length > 1200) {
-        termBody.removeChild(termBody.firstElementChild);
-      }
-
-      if (autoScroll) termBody.scrollTop = termBody.scrollHeight;
     }
 
     document.querySelectorAll("[data-bot-filter]").forEach(btn => {
@@ -990,9 +952,7 @@
     });
 
     btnCopyLog.addEventListener("click", async () => {
-      const visibleLogs = allLogs.filter(item =>
-        Number(item.id) > clearedBeforeId && isSuccessfulJoinLog(item)
-      );
+      const visibleLogs = allLogs.filter(item => item.id > clearedBeforeId);
       const text = visibleLogs.map(item => `[${item.time}] [${item.tag}] ${item.message}`).join("
 ");
       if (!text) return;
@@ -1014,10 +974,8 @@
 
     btnClearLog.addEventListener("click", () => {
       if (allLogs.length > 0) {
-        clearedBeforeId = Math.max(...allLogs.map(item => Number(item.id) || 0));
+        clearedBeforeId = allLogs[allLogs.length - 1].id;
       }
-      lastRenderedLogId = clearedBeforeId;
-      termBody.replaceChildren();
       renderLogs();
     });
 
@@ -1144,7 +1102,7 @@
     }
 
     fetchData();
-    setInterval(fetchData, 1000);
+    setInterval(fetchData, 2000);
   </script>
 </body>
 </html>
