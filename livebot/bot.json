@@ -1,25 +1,6 @@
 {
   "bots": [
     {
-      "bot_id": 17,
-      "auth_bot_login": {
-        "access_token": "8539310947:427B3793B982FD002593C37D1051FA135CB70AAFD810DE32D1202A0DEA6263A1"
-      },
-      "access_bot": [
-        {
-          "uid": 18457983435,
-          "expire": "2054-04-25 06:24:24"
-        },
-        {
-          "uid": 1104453198,
-          "expire": "2027-01-12 12:00:30"
-        }
-      ],
-      "active-clan": true,
-      "botid": 19361000808,
-      "nickname": "小狐狸...✿."
-    },
-    {
       "bot_id": 19,
       "auth_bot_login": {
         "access_token": "bef99aee52829f9c72af46cde74179977c03999bb7656d42b31925bce8252097"
@@ -28,10 +9,6 @@
         {
           "uid": 18457983435,
           "expire": "2054-04-24 23:58:13"
-        },
-        {
-          "uid": 1255895880,
-          "expire": "2026-12-09 11:13:25"
         }
       ],
       "active-clan": true,
@@ -46,7 +23,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-25 06:24:23"
+          "expire": "2054-05-01 10:44:06"
         },
         {
           "uid": 214274867,
@@ -65,7 +42,7 @@
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-25 06:59:12"
+          "expire": "2054-05-01 10:44:07"
         }
       ],
       "active-clan": true,
@@ -75,59 +52,21 @@
     {
       "bot_id": 22,
       "auth_bot_login": {
-        "access_token": "c08f1bf942ca7dc03bb00972881fc90d494a77d461724a9c2ebb11227259593f"
+        "access_token": "8571978308:53C17228A5575FFA5C31A402BF94976FAE435A14C8D32910E1D1B3D3AD85C5DD"
       },
       "access_bot": [
         {
           "uid": 18457983435,
-          "expire": "2054-04-25 09:43:57"
+          "expire": "2054-05-01 10:46:33"
         },
         {
-          "uid": 429533081,
-          "expire": "2027-03-18 09:50:03"
+          "uid": 3651931810,
+          "expire": "2027-03-24 10:49:59"
         }
       ],
       "active-clan": true,
-      "botid": 19377021590,
-      "nickname": "nguyenquy.44"
-    },
-    {
-      "bot_id": 23,
-      "auth_bot_login": {
-        "access_token": "2665a57894fa3b3d32b599271cb1f7833f79d3cf42201f247106f9aed3dd893b"
-      },
-      "access_bot": [
-        {
-          "uid": 18457983435,
-          "expire": "2054-04-25 08:51:52"
-        },
-        {
-          "uid": 429533081,
-          "expire": "2027-03-18 09:50:10"
-        }
-      ],
-      "active-clan": true,
-      "botid": 19377021586,
-      "nickname": "nguyenquy.39"
-    },
-    {
-      "bot_id": 24,
-      "auth_bot_login": {
-        "access_token": "9ecec1d987ae7877bda67c93bdc683c7c506acac27fc737197d27de5bd3d640c"
-      },
-      "access_bot": [
-        {
-          "uid": 18457983435,
-          "expire": "2054-04-25 09:30:11"
-        },
-        {
-          "uid": 429533081,
-          "expire": "2027-03-18 09:50:13"
-        }
-      ],
-      "active-clan": true,
-      "botid": 19377280771,
-      "nickname": "nguyenquy.90"
+      "botid": 19438884623,
+      "nickname": "xquag乂dthag"
     }
   ]
 }
