@@ -597,17 +597,102 @@ class FreeFireTCP:
              pass
      self._bot.reply(cid, Type, f"[B][C]AntiBot bật cho {name} ({target_uid})")
 
+ def playcd(self):
+    try:
+        if not self.sock39699:
+            return
+        self.sock39699.send(self._bot.play_animation(914000002))
+        time.sleep(3)
+        if not self.sock39699: return
+        self.sock39699.send(self._bot.play_animation(914000002))
+        time.sleep(3.5)
+        if not self.sock39699: return
+        self.sock39699.send(self._bot.play_animation(914000002))
+    except Exception as e:
+        print(f"[playcd] {e}")
+
  def GenSquads(self, team, cid, uid, Type, name):
-     if not self.sock39699:
-         self._bot.reply(cid, Type, "[b][c]❌ Chưa kết nối online!")
-         return
-     try:
-         self.sock39699.sendall(self._bot.open_squad(team))
-         time.sleep(0.8)
-         self.sock39699.send(self._bot.invite_squad(int(uid), 1))
-         self._bot.reply(cid, Type, f"[B][C]Đã tạo team {team} cho {name}!")
-     except Exception as e:
-         self._bot.reply(cid, Type, f"[B][C]Lỗi: {e}")
+    # ĐÃ XÓA DÒNG "Type = 2" Ở ĐÂY ĐỂ BOT TỰ NHẬN TYPE CỦA QUÂN ĐOÀN
+
+    wait_count = 0
+    while not self.sock39699 and wait_count < 20:
+        time.sleep(1)
+        wait_count += 1
+
+    if not self.sock39699:
+        self._bot.reply(cid, Type, "[b][c]❌ Chưa kết nối online, thử lại sau!")
+        return
+
+    if not self.running_event.is_set():
+        self._bot.reply(cid, Type, "[b][c]Bot đang offline!")
+        return
+
+    self.status = False
+
+    try:
+        self.sock39699.sendall(self._bot.open_squad(team))
+    except Exception as e:
+        self._bot.reply(cid, Type, f"[b][c]Lỗi open: {e}")
+        return
+
+    time.sleep(1.0)
+
+    invite_success = False
+    for attempt in range(5):
+        try:
+            self.sock39699.send(self._bot.invite_squad(uid, 1))
+            time.sleep(0.5)
+            self.sock39699.send(self._bot.invite_squad(uid, 2))
+            time.sleep(0.5)
+            invite_success = True
+            break
+        except Exception as e:
+            print(f"[GenSquads] invite attempt {attempt+1} err: {e}")
+            time.sleep(1.0)
+
+    if not invite_success:
+        self._bot.reply(cid, Type, "[b][c]Lỗi gửi lời mời, thử lại sau!")
+        return
+
+    # Gửi tin nhắn rep
+    msg_reply = f"[B][C][FFFFFF]Xin Chào {name}\n[FFFFFF]Create Squad: [00ffb3]{team}\n\n[C0C0C0]Đã Tạo Thành Công Team {team} Free Fire. Vui Lòng Chấp Nhận Lời Mời Bot Gửi Tới!"
+    
+    try:
+        self._bot.reply(cid, Type, msg_reply)
+    except Exception as e:
+        print(f"[GenSquads] reply error: {e}")
+
+    # Gửi sticker
+    try:
+        sticker_data = random.choice([
+            ("1200000001", random.randint(1, 24)),
+            ("1200000002", random.randint(1, 15)),
+            ("1200000004", random.randint(1, 13))
+        ])
+        payload = json.dumps({
+            "StickerStr": f"[1={sticker_data[0]}-{sticker_data[1]}]",
+            "type": "Sticker"
+        })
+        if self.sock39801:
+            self.sock39801.send(self._bot.send_object(payload, cid, Type))
+    except:
+        pass
+
+    threading.Thread(target=self.playcd, daemon=True).start()
+    threading.Thread(target=self.closesquads, daemon=True).start()
+
+
+ def closesquads(self):
+    time.sleep(10)
+    self.rstatus, self.ids = (0, 0), []
+    try:
+        if self.sock39699:
+            self.sock39699.send(self._bot.leave_squad(0x000000))
+    except Exception as e:
+        print(f"[closesquads] {e}")
+    self.status = True
+    
+
 
  def GenSpamRoom(self, cid):
      if self.sock39699 and self.roomid:
