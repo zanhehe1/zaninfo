@@ -4297,7 +4297,7 @@ class BOTMNG:
         return exp.strftime("%Y-%m-%d %H:%M:%S")
 
 
-TELEGRAM_BOT_TOKEN = "8853700916:AAGZCEhh0MYVgKKn6fp_fNaq-OpL2tJizdg"
+TELEGRAM_BOT_TOKEN = "8789398777:AAFaap0XfL3xwH-rudiZfuxlGn_VGegDJps"
 ADMIN_ID = 18457983435
 ADMIN_FILE = "telegram_admins.json"
 TELEGRAM_ADMINS = [8722607800]
