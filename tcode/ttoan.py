@@ -1,17 +1,21 @@
 """
-ttoan.py — Proto/packet builders tự chứa
-- Bỏ hoàn toàn decorate_chat / con mắt 👁️
-- Chat gửi nguyên văn text từ ttoan.txt
-- Fix parse_0500 chuẩn (f11=team_code, f14=chat_channel, f17=chat_int, f31=secret_code)
+ttoan.py — Proto/packet builders OB56
+- AES key/iv OB56
+- Magic online 73 15 (VN) / 73 19 (BD) / 73 14 (IND)
+- Magic chat 6d 19
+- parse_0500 giữ nguyên (đọc được)
 """
 import time
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad
 from protobuf_decoder.protobuf_decoder import Parser
 
-# ============ CONST ============
-AES_KEY = bytes([89, 103, 38, 116, 99, 37, 68, 69, 117, 104, 54, 37, 90, 99, 94, 56])
-AES_IV  = bytes([54, 111, 121, 90, 68, 114, 50, 50, 69, 51, 121, 99, 104, 106, 77, 37])
+# ============ CONST OB56 ============
+AES_KEY = bytes([52, 62, 33, 63, 68, 77, 70, 42, 52, 85, 43, 58, 84, 36, 46, 52])
+AES_IV  = bytes([116, 114, 117, 49, 42, 101, 78, 33, 116, 73, 67, 46, 98, 125, 106, 126])
+
+OB56_GAME_VERSION = "2.133.21"
+OB56_VERSION_CODE = "2019121229"
 
 REGION_CODE_MAP = {
     "VN": "01", "IND": "14", "BD": "19", "ME": "15",
@@ -62,7 +66,9 @@ def _proto(fields):
 
 
 def _gene_pk(pk_hex, pkt_type, key, iv):
-    enc_hex = AES.new(key, AES.MODE_CBC, iv).encrypt(pad(bytes.fromhex(pk_hex), 16)).hex()
+    k = key if key else AES_KEY
+    v = iv if iv else AES_IV
+    enc_hex = AES.new(k, AES.MODE_CBC, v).encrypt(pad(bytes.fromhex(pk_hex), 16)).hex()
     h = hex(len(enc_hex) // 2)[2:]
     if len(h) == 1: h = "0" + h
     head = {2: "000000", 3: "00000", 4: "0000", 5: "000"}.get(len(h), "")
@@ -70,29 +76,39 @@ def _gene_pk(pk_hex, pkt_type, key, iv):
 
 
 def _gp_build(fields, region_code, key, iv):
+    k = key if key else AES_KEY
+    v = iv if iv else AES_IV
     header_type = fields[0][1]
     payload = _proto(dict(fields[1:]))
-    enc = AES.new(key, AES.MODE_CBC, iv).encrypt(pad(payload, 16)).hex()
+    enc = AES.new(k, AES.MODE_CBC, v).encrypt(pad(payload, 16)).hex()
     length = hex(len(enc) // 2)[2:]
     zeros = '0' * (8 - len(length)) if len(length) < 8 else ''
     return bytes.fromhex("%02x%s%s%s%s" % (header_type, region_code, zeros, length, enc))
 
 
 # ============ 1. MỞ TEAM (CMD 1) ============
-def create_team(team_size, region_code, idc, region, key, iv, game_version="1.132.9"):
-    f2_map = bytes.fromhex("011d")
-    proto_team_size = 3 if team_size >= 3 else team_size
+def create_team(team_size, region_code, idc, region, key, iv, game_version=OB56_GAME_VERSION):
+    reg_up = (region or "VN").upper()
+    idc_bytes = str(idc or get_idc(reg_up)).encode()
+    proto_team_size = 3 if int(team_size) >= 3 else max(1, int(team_size))
     sub2 = {
-        2: f2_map, 3: 15, 4: proto_team_size, 5: "en",
-        8: {1: idc, 2: 123, 3: region}, 9: 1,
+        2: bytes.fromhex("011d"),
+        3: 15,
+        4: proto_team_size,
+        5: reg_up.lower(),
+        8: {1: idc_bytes, 2: 123, 3: reg_up.encode()},
+        9: 1,
         10: bytes.fromhex("011d"),
-        11: 1, 13: 1,
+        11: 1,
+        13: 1,
         14: {
-            1: "08FBA33B4BABE2790205390333330000009700050092005F72697EB2134DCBB2467625142201040e38e848dc0e748c3f6aa04d81000000ff1113090dcacfa16d",
-            2: 478, 3: "7e585d55", 4: "y[Z]", 6: 12,
-            7: "15686677735a7506101c",
-            8: game_version, 9: 3, 10: 1,
-            11: "03626253513637754174",
+            2: 478,
+            3: "7e585d55",
+            4: "y[Z]",
+            6: 12,
+            8: game_version or OB56_GAME_VERSION,
+            9: 3,
+            10: 1,
         },
         19: 324,
         21: bytes.fromhex("374f521955"),
@@ -135,6 +151,18 @@ def join_code(team_code, region_code, key, iv):
     return _gp_build(fields, region_code, key, iv)
 
 
+def join_code_compact(team_code, region_code, key, iv, region="VN", idc=None, game_version=OB56_GAME_VERSION):
+    """Fallback CMD 4 compact payload without stale blob fields 9/20/23/24."""
+    reg_up = (region or "VN").upper()
+    idc_bytes = str(idc or get_idc(reg_up)).encode()
+    fields = [(0, 5), (1, 4), (2, {
+        5: str(team_code).encode(),
+        6: 6,
+        8: 1,
+        11: {1: idc_bytes, 2: 3000, 3: reg_up.encode()},
+        13: reg_up.lower().encode(),
+    })]
+    return _gp_build(fields, region_code, key, iv)
 # ============ 4. AUTH CHAT (CMD 3) ============
 def auth_chat(auth_type, uid, code, key, iv):
     fields = {1: auth_type, 2: {1: int(uid), 3: "en", 4: str(code)}}
@@ -147,9 +175,8 @@ def quit_chat(owner, key, iv):
     return _gene_pk(_proto(fields).hex(), '1215', key, iv)
 
 
-# ============ 5. CHAT SQUAD (text thuần, không mắt) ============
+# ============ 5. CHAT SQUAD ============
 def send_chat_squad(msg, uid, msg_type=0, key=None, iv=None):
-    """Gửi chat squad — text thuần, không chèn icon"""
     fields = {
         1: int(uid), 2: int(uid), 3: int(msg_type), 4: str(msg),
         5: 1710537479, 7: 2,
@@ -185,28 +212,41 @@ def ghost_name(owner_uid, ghost_text, secret_code, key, iv):
     return _gene_pk(_proto(fields).hex(), '0501', key, iv)
 
 
-# ============ 7. AUTH SOCKET ============
-def build_online_auth(acc_id, token, kts, key, iv):
-    enc = AES.new(key, AES.MODE_CBC, iv).encrypt(pad(token.encode("utf-8"), 16))
-    return (bytes.fromhex("830c")
+# ============ 7. AUTH SOCKET OB56 ============
+def build_online_auth(acc_id, token, kts, key, iv, region="VN"):
+    """Online auth OB56: magic 73 15 (VN) / 73 19 (BD) / 73 14 (IND)"""
+    k = key if key else AES_KEY
+    v = iv if iv else AES_IV
+    enc = AES.new(k, AES.MODE_CBC, v).encrypt(pad(token.encode("utf-8"), 16))
+    reg = str(region).upper() if region else "VN"
+    pfx = "7319" if reg in ("BD", "ID") else ("7314" if reg == "IND" else "7315")
+    return (bytes.fromhex(pfx)
             + int(acc_id).to_bytes(8, "big")
             + int(kts).to_bytes(4, "big")
-            + len(enc).to_bytes(8, "big") + enc)
+            + b"\x00\x00\x00\x00"
+            + int(kts).to_bytes(4, "big")
+            + len(enc).to_bytes(4, "big")
+            + enc)
 
 
 def build_chat_auth(acc_id, token, kts, key, iv):
-    enc = AES.new(key, AES.MODE_CBC, iv).encrypt(pad(token.encode("utf-8"), 16))
+    """Chat auth OB56: magic 6d 19"""
+    k = key if key else AES_KEY
+    v = iv if iv else AES_IV
+    enc = AES.new(k, AES.MODE_CBC, v).encrypt(pad(token.encode("utf-8"), 16))
     return (bytes.fromhex("6d19")
             + int(acc_id).to_bytes(8, "big")
             + int(kts).to_bytes(4, "big")
-            + len(enc).to_bytes(4, "big") + enc)
+            + len(enc).to_bytes(4, "big")
+            + enc)
 
 
 # ============ 8. PARSE 0500 ============
 def parse_0500(pkt):
     if not pkt or len(pkt) < 6 or pkt[:2].hex() != "0500":
         return {}
-    res = {"all_uids": set()}
+    raw_hex = pkt.hex()
+    res = {"all_uids": set(), "pkt_len": len(pkt), "raw_head": raw_hex[:48]}
     try:
         for f in Parser().parse(pkt[5:].hex()):
             if f.field != 5 or f.wire_type != "length_delimited":
@@ -215,17 +255,17 @@ def parse_0500(pkt):
                 if sf.field == 1 and sf.wire_type == "varint":
                     res["owner_uid"] = int(sf.data)
                     res["all_uids"].add(int(sf.data))
-                elif sf.field == 11:  # team_code 7 số
+                elif sf.field == 11:
                     sc = sf.data
                     if isinstance(sc, bytes): sc = sc.decode("utf-8", errors="ignore")
                     if sc: res["squad_code"] = str(sc)
-                elif sf.field == 14:  # chat_channel string {ts}_{rand}
+                elif sf.field == 14:
                     sc = sf.data
                     if isinstance(sc, bytes): sc = sc.decode("utf-8", errors="ignore")
                     if sc: res["chat_channel"] = str(sc)
-                elif sf.field == 17 and sf.wire_type == "varint":  # chat int
+                elif sf.field == 17 and sf.wire_type == "varint":
                     res["chat_code_int"] = int(sf.data)
-                elif sf.field == 31:  # secret_code cho ghost
+                elif sf.field == 31:
                     sc = sf.data
                     if isinstance(sc, bytes): sc = sc.decode("utf-8", errors="ignore")
                     if sc: res["secret_code"] = str(sc)
