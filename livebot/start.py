@@ -7529,8 +7529,20 @@ def sbot():
         bot.start()
 
 
+def keep_alive_ping():
+    url = "https://livebotctvz.onrender.com"
+    while True:
+        try:
+            r = requests.get(url, timeout=15)
+            log(f"[KEEP-ALIVE] Ping {url} -> {r.status_code}")
+        except Exception as e:
+            log(f"[KEEP-ALIVE] Error pinging {url}: {e}")
+        time.sleep(300)
+
+
 if __name__ == "__main__":
     threading.Thread(target=sbot, daemon=True).start()
+    threading.Thread(target=keep_alive_ping, daemon=True).start()
 
     def run_telegram():
         print("Telegram Bot đang chạy...")
@@ -7538,3 +7550,4 @@ if __name__ == "__main__":
 
     threading.Thread(target=run_telegram, daemon=True).start()
     app.run(host="0.0.0.0", port=2007)
+
