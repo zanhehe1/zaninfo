@@ -11,8 +11,8 @@ def init_bot(token):
     bot_tg = telebot.TeleBot(token)
     return bot_tg
 
-key = bytes([89, 103, 38, 116, 99, 37, 68, 69, 117, 104, 54, 37, 90, 99, 94, 56])
-iv = bytes([54, 111, 121, 90, 68, 114, 50, 50, 69, 51, 121, 99, 104, 106, 77, 37])
+key = bytes([52, 62, 33, 63, 68, 77, 70, 42, 52, 85, 43, 58, 84, 36, 46, 52])
+iv  = bytes([116, 114, 117, 49, 42, 101, 78, 33, 116, 73, 67, 46, 98, 125, 106, 126])
  
 host = ""
 class File:
@@ -313,7 +313,7 @@ def getavatar():
 def ChooseEmote(token, url):
  url = "{}/ChooseEmote".format(url)
  headers = {
-  "ReleaseVersion": "OB55", "X-GA": "v1 1",
+  "ReleaseVersion": "OB56", "X-GA": "v1 1",
   "Authorization": "Bearer %s" % token}
  data = "5D 16 45 26 18 C5 DE 3E E8 F4 C5 36 03 7F 84 B7"
  res = requests.post(url, data=bytes.fromhex(data), headers=headers)
@@ -322,7 +322,7 @@ def ChooseEmote(token, url):
 def ConfirmFriendRequest(uid, token, url):
  url = "{}/ConfirmFriendRequest".format(url)
  headers = {
-  "ReleaseVersion": "OB55", "X-GA": "v1 1",
+  "ReleaseVersion": "OB56", "X-GA": "v1 1",
   "Authorization": "Bearer {}".format(token)}
  packet = pb_encode({1: int(uid), 2: 1})
  payload = AES_CBC128(packet, key, iv)
@@ -332,7 +332,7 @@ def ConfirmFriendRequest(uid, token, url):
 def RequestAddingFriend(uid, token, url, from_uid=None):
  url = "{}/RequestAddingFriend".format(url)
  headers = {
-  "ReleaseVersion": "OB55", "X-GA": "v1 1",
+  "ReleaseVersion": "OB56", "X-GA": "v1 1",
   "Authorization": "Bearer {}".format(token)}
  packet = pb_encode({1: int(from_uid or 17963525335), 2: int(uid), 3: 22})
  payload = AES_CBC128(packet, key, iv)
@@ -342,7 +342,7 @@ def RequestAddingFriend(uid, token, url, from_uid=None):
 def GetPlayerPersonalShow(uid, token, url):
  url = "{}/GetPlayerPersonalShow".format(url)
  headers = {
-  "ReleaseVersion": "OB55", "X-GA": "v1 1",
+  "ReleaseVersion": "OB56", "X-GA": "v1 1",
   "Authorization": "Bearer {}".format(token)}
  packet = pb_encode({1: int(uid), 2: 1})
  payload = AES_CBC128(packet, key, iv)
