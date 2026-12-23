@@ -47,11 +47,12 @@ WATCH_INTERVAL = 0.5
 API_PING_URL = "https://ukzanhj.onrender.com/stats"
 API_PING_INTERVAL = 300.0
 
-T_LEAVE_OLD = 0.2
-T_AUTH_CHAT = 0.1
-T_CHAT_SEND = 0.15
-T_EXIT = 0.05
-T_QUIT = 0.03
+# 🔥 CHỈ SỬA 5 DÒNG NÀY — 1.0s all
+T_LEAVE_OLD = 1.0
+T_AUTH_CHAT = 1.0
+T_CHAT_SEND = 1.0
+T_EXIT = 1.0
+T_QUIT = 1.0
 
 HTTP_HOST = "0.0.0.0"
 HTTP_PORT = int(os.environ.get("PORT", 2026))
@@ -836,9 +837,6 @@ def build_bots_snapshot():
     return bots, idle_count, busy_count, chat_ready_count
 
 
-# ==========================================
-# API NỘI BỘ
-# ==========================================
 async def handle_index_or_panel(request):
     if os.path.exists(INDEX_FILE):
         with open(INDEX_FILE, "r", encoding="utf-8") as f:
