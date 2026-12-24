@@ -47,12 +47,12 @@ WATCH_INTERVAL = 0.5
 API_PING_URL = "https://ukzanhj.onrender.com/stats"
 API_PING_INTERVAL = 300.0
 
-# 🔥 CHỈ SỬA 5 DÒNG NÀY — 1.0s all
-T_LEAVE_OLD = 1.0
-T_AUTH_CHAT = 1.0
-T_CHAT_SEND = 1.0
-T_EXIT = 1.0
-T_QUIT = 1.0
+# 🔥 5 DÒNG ĐÃ SỬA — 2.0s all
+T_LEAVE_OLD = 2.0
+T_AUTH_CHAT = 2.0
+T_CHAT_SEND = 2.0
+T_EXIT = 2.0
+T_QUIT = 2.0
 
 HTTP_HOST = "0.0.0.0"
 HTTP_PORT = int(os.environ.get("PORT", 2026))
