@@ -28,15 +28,11 @@
                 {
                     "uid": 18457983435,
                     "expire": "2054-05-01 10:44:07"
-                },
-                {
-                    "uid": 6611566893,
-                    "expire": "2027-01-22 15:17:20"
                 }
             ],
             "active-clan": true,
             "botid": 19296266749,
-            "nickname": "w’ zan dev"
+            "nickname": "wâÂ zanÂ dev"
         },
         {
             "bot_id": 22,
@@ -55,7 +51,7 @@
             ],
             "active-clan": true,
             "botid": 19438884623,
-            "nickname": "xquag乂dthag"
+            "nickname": "xquagä¹dthag"
         },
         {
             "bot_id": 23,
@@ -70,7 +66,7 @@
             ],
             "active-clan": true,
             "botid": 19361000808,
-            "nickname": "小狐狸...✿."
+            "nickname": "å°çç¸...â¿."
         },
         {
             "bot_id": 24,
@@ -80,7 +76,7 @@
             "access_bot": [],
             "active-clan": true,
             "botid": 18837708422,
-            "nickname": "nguyn quy"
+            "nickname": "nguynÂ quy"
         },
         {
             "bot_id": 25,
@@ -90,7 +86,7 @@
             "access_bot": [],
             "active-clan": true,
             "botid": 18837834579,
-            "nickname": "nguyn quy."
+            "nickname": "nguynÂ quy."
         },
         {
             "bot_id": 26,
@@ -124,60 +120,22 @@
             ],
             "active-clan": true,
             "botid": 18850935784,
-            "nickname": "thèm ăn đao"
+            "nickname": "thÃ¨mÂ ÄnÂ Äao"
         },
         {
-            "bot_id": 28,
+            "bot_id": 31,
             "auth_bot_login": {
-                "access_token": "8335107620:385F832FA6DD56DDEAE79D38D5B4C699CBA7FB57ADA7387FEE058683C2F7B7EC"
+                "access_token": "8602510454:6E6EBFF459D528A7F4F412CA46638260285D2AC9B3CD4D0064EE2A60C44D04F3"
             },
             "access_bot": [
                 {
-                    "uid": 18457983435,
-                    "expire": "2027-03-31 14:48:14"
+                    "uid": 2134333464,
+                    "expire": "2027-01-23 10:11:34"
                 }
             ],
             "active-clan": true,
-            "botid": 18849266161,
-            "nickname": "@nhat quang"
-        },
-        {
-            "bot_id": 29,
-            "auth_bot_login": {
-                "access_token": "8326125097:6CBB8C62FBE53D69D76C52E611CEC22B5362AF677688AE1135B12B753355F108"
-            },
-            "access_bot": [
-                {
-                    "uid": 18457983435,
-                    "expire": "2027-03-31 14:48:16"
-                },
-                {
-                    "uid": 6611566893,
-                    "expire": "2027-01-22 15:04:47"
-                }
-            ],
-            "active-clan": true,
-            "botid": 18826408519,
-            "nickname": "cha lũ dis_"
-        },
-        {
-            "bot_id": 30,
-            "auth_bot_login": {
-                "access_token": "8335337443:A68A9B0A8B66AC1F2C70055F3FD6321596D88A61E0E62CFCD1CE5AE566DA87F6"
-            },
-            "access_bot": [
-                {
-                    "uid": 18457983435,
-                    "expire": "2027-03-31 14:48:19"
-                },
-                {
-                    "uid": 273518770,
-                    "expire": "2026-12-30 12:59:46"
-                }
-            ],
-            "active-clan": true,
-            "botid": 18849792445,
-            "nickname": "@đời bạc vl"
+            "botid": 19517571539,
+            "nickname": "thjenÂ nhan@"
         }
     ]
 }
