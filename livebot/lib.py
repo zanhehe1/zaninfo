@@ -310,15 +310,6 @@ def getavatar():
  AvatarList = [902000237]
  return random.choice(AvatarList)
 
-def ChooseEmote(token, url):
- url = "{}/ChooseEmote".format(url)
- headers = {
-  "ReleaseVersion": "OB56", "X-GA": "v1 1",
-  "Authorization": "Bearer %s" % token}
- data = "5D 16 45 26 18 C5 DE 3E E8 F4 C5 36 03 7F 84 B7"
- res = requests.post(url, data=bytes.fromhex(data), headers=headers)
- return res.content
-
 def ConfirmFriendRequest(uid, token, url):
  url = "{}/ConfirmFriendRequest".format(url)
  headers = {
