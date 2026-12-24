@@ -44,7 +44,7 @@ MAX_WEB_LOGS = 2000
 STATS_INTERVAL = 60.0
 WATCH_INTERVAL = 0.5
 
-API_PING_URL = "https://ukzanhj.onrender.com/stats"
+API_PING_URL = "https://realzan.onrender.com/stats"
 API_PING_INTERVAL = 300.0
 
 # 🔥 5 DÒNG ĐÃ SỬA — 2.0s all
