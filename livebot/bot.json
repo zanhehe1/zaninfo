@@ -28,11 +28,15 @@
                 {
                     "uid": 18457983435,
                     "expire": "2054-05-01 10:44:07"
+                },
+                {
+                    "uid": 6611566893,
+                    "expire": "2027-01-22 15:17:20"
                 }
             ],
             "active-clan": true,
             "botid": 19296266749,
-            "nickname": "wâÂ zanÂ dev"
+            "nickname": "w’ zan dev"
         },
         {
             "bot_id": 22,
@@ -51,7 +55,7 @@
             ],
             "active-clan": true,
             "botid": 19438884623,
-            "nickname": "xquagä¹dthag"
+            "nickname": "xquag乂dthag"
         },
         {
             "bot_id": 23,
@@ -66,7 +70,7 @@
             ],
             "active-clan": true,
             "botid": 19361000808,
-            "nickname": "å°çç¸...â¿."
+            "nickname": "小狐狸...✿."
         },
         {
             "bot_id": 24,
@@ -76,7 +80,7 @@
             "access_bot": [],
             "active-clan": true,
             "botid": 18837708422,
-            "nickname": "nguynÂ quy"
+            "nickname": "nguyn quy"
         },
         {
             "bot_id": 25,
@@ -86,7 +90,7 @@
             "access_bot": [],
             "active-clan": true,
             "botid": 18837834579,
-            "nickname": "nguynÂ quy."
+            "nickname": "nguyn quy."
         },
         {
             "bot_id": 26,
@@ -120,7 +124,7 @@
             ],
             "active-clan": true,
             "botid": 18850935784,
-            "nickname": "thÃ¨mÂ ÄnÂ Äao"
+            "nickname": "thèm ăn đao"
         },
         {
             "bot_id": 28,
@@ -135,7 +139,7 @@
             ],
             "active-clan": true,
             "botid": 18849266161,
-            "nickname": "@nhatÂ quang"
+            "nickname": "@nhat quang"
         },
         {
             "bot_id": 29,
@@ -146,11 +150,15 @@
                 {
                     "uid": 18457983435,
                     "expire": "2027-03-31 14:48:16"
+                },
+                {
+                    "uid": 6611566893,
+                    "expire": "2027-01-22 15:04:47"
                 }
             ],
             "active-clan": true,
             "botid": 18826408519,
-            "nickname": "chaÂ lÅ©Â dis_"
+            "nickname": "cha lũ dis_"
         },
         {
             "bot_id": 30,
@@ -161,11 +169,15 @@
                 {
                     "uid": 18457983435,
                     "expire": "2027-03-31 14:48:19"
+                },
+                {
+                    "uid": 273518770,
+                    "expire": "2026-12-30 12:59:46"
                 }
             ],
             "active-clan": true,
             "botid": 18849792445,
-            "nickname": "@Äá»iÂ báº¡cÂ vl"
+            "nickname": "@đời bạc vl"
         }
     ]
 }

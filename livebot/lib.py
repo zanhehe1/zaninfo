@@ -1,5 +1,5 @@
 import threading, json, requests, time, random, datetime, string, os
-from ReQAPI import *
+from zandev.ReQAPI import *
 import telebot
 
 TELEGRAM_ADMINS = [8722607800]
@@ -329,16 +329,25 @@ def ConfirmFriendRequest(uid, token, url):
  res = requests.post(url, data=payload, headers=headers)
  return res.content
 
-def RequestAddingFriend(uid, token, url, from_uid=None):
- url = "{}/RequestAddingFriend".format(url)
- headers = {
-  "ReleaseVersion": "OB56", "X-GA": "v1 1",
-  "Authorization": "Bearer {}".format(token)}
- packet = pb_encode({1: int(from_uid or 17963525335), 2: int(uid), 3: 22})
- payload = AES_CBC128(packet, key, iv)
- res = requests.post(url, data=payload, headers=headers)
- return res.content
+import requests
 
+def ChooseEmote(token, url):
+    url = "{}/ChooseEmote".format(url)
+    headers = {
+        "Accept-Encoding": "gzip",
+        "Authorization": f"Bearer {token}",
+        "Connection": "Keep-Alive",
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Expect": "100-continue",
+        "Host": "clientbp.ppmainecoonghj.com",
+        "ReleaseVersion": "OB56",
+        "User-Agent": "UnityPlayer/2022.3.47f1 (UnityWebRequest/1.0, libcurl/8.5.0-DEV)",
+        "X-GA": "v1 1",
+        "X-Unity-Version": "2022.3.47f1",
+    }
+    data = bytes.fromhex("0EF6D6CDA9CCD06D5FE81DA26BDD99DD")
+    res = requests.post(url, data=data, headers=headers)
+    return res.content
 def GetPlayerPersonalShow(uid, token, url):
  url = "{}/GetPlayerPersonalShow".format(url)
  headers = {
