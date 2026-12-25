@@ -332,13 +332,13 @@ class APIClient:
         self.logindata = {}
         detail_vers = bdversion()
         self.is_emulator = False
-        self.language = "vn"
+        self.language = "bn"
         self.base_url = detail_vers["server_url"]
         self.client_version = detail_vers.get("remote_version") or "1.135.3"
         self.release_version = detail_vers.get("latest_release_version") or "OB56"
         self.key = b"4>!?DMF*4U+:T$.4"
         self.iv = b"tru1*eN!tIC.b}j~"
-        self.device_id = "Google|6d586c06-4a7b-4c8e-b2f1-99ac04c10d31"
+        self.device_id = "Google|3744f365-78fe-424a-871e-f77a0a095356"
         host_name = "loginbp.ppmainecoonghj.com"
         self.session = requests.Session()
         try:
@@ -434,75 +434,68 @@ class APIClient:
                 ip = requests.get("https://api.ipify.org", timeout=5).text
             except Exception:
                 ip = "172.123.44.0"
-            fields = {}
-            fields[3] = str(datetime.datetime.now())[:-7]
-            fields[4] = "free fire"
-            fields[5] = 4
-            fields[7] = self.client_version
-            fields[8] = "Android OS 12 / API-31 (SP1A.210812.016/G998BXXU3BUK8)"
-            fields[9] = "Handheld"
-            fields[10] = "Viettel"
-            fields[11] = "WIFI"
-            fields[12] = 1080
-            fields[13] = 2400
-            fields[14] = "420"
-            fields[15] = "ARM64 FP ASIMD AES | 2800 | 8"
-            fields[16] = 6000
-            fields[17] = "Adreno (TM) 660"
-            fields[18] = "OpenGL ES 3.2 build 25.1@6715691"
-            fields[19] = self.device_id
-            fields[20] = ip
-            fields[21] = "vn"
-            fields[22] = str(self._data.open_id)
-            fields[23] = "4"
-            fields[24] = "Handheld"
-            fields[25] = "samsung SM-G998B"
-            fields[26] = "VN"
-            fields[29] = str(self._data.access_token)
-            fields[30] = 1
-            fields[41] = "Viettel"
-            fields[42] = "WIFI"
-            fields[57] = "7428b253defc164018c604a1ebbfebdf"
-            fields[60] = 233141
-            fields[61] = 172590
-            fields[62] = 902
-            fields[63] = 736
-            fields[64] = 173114
-            fields[65] = 233141
-            fields[66] = 173114
-            fields[67] = 233141
-            fields[70] = 4
-            fields[71] = 4
-            fields[73] = 3
-            fields[74] = "/data/app/~~OOxSMPtiZSaEIgYJjPoHOg==/com.dts.freefireth-KkAAAdjU2FG5Ts4HwgDgCw==/lib/arm64"
-            fields[76] = 1
-            fields[77] = "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/~~OOxSMPtiZSaEIgYJjPoHOg==/com.dts.freefireth-KkAAAdjU2FG5Ts4HwgDgCw==/base.apk"
-            fields[78] = 3
-            fields[79] = 2
-            fields[81] = "64"
-            fields[83] = "2019121489"
-            fields[85] = 3
-            fields[86] = "OpenGLES2"
-            fields[87] = 8191
-            fields[88] = 4
-            fields[90] = "Quận Một"
-            fields[91] = "SG"
-            fields[92] = 10968
-            fields[93] = "android"
-            fields[94] = "KqsHT0Q7h333TG5PRgHHMPeY52YAbiB2/CUjX28YaEK6kGm0ieehpzRhEeZ1N/GP2hWAoRRtOvXk8DqwEQgsJ2n+ohtc18X5bJZ6IS8WNFZf7sZI"
-            fields[95] = 111107
-            fields[96] = '{"cur_rate":[60,90,120],"support_etc2":false}'
-            fields[97] = 1
-            fields[98] = 1
-            fields[99] = "4"
-            fields[100] = "4"
-            fields[102] = "4a501646550a090965"
-            fields[103] = 1
-            fields[104] = 1070
-            fields[105] = 1
-            fields[106] = "https://dl.ak.freefiremobile.com/live/ABHotUpdates/|https://core-ak.freefiremobile.com/live/ABHotUpdates/|9a9a493d643462570dc50320b28533d0"
-            fields[107] = "1.af7c82fd80a978e6"
-            fields[108] = 4
+            fields = {
+                3:  datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                4:  "free fire",
+                5:  1,
+                7:  "1.132.4",
+                8:  "Android OS 15 / API-35 (AP3A.240617.008/T.R4T2.24e2a71-650ec)",
+                9:  "Handheld",
+                10: "airtel now cirkle",
+                11: "WIFI",
+                12: 1666,
+                13: 750,
+                14: "360",
+                15: "ARM64 FP ASIMD AES | 2000 | 8",
+                16: 7723,
+                17: "Mali-G52 MC2",
+                18: "OpenGL ES 3.2 v1.r49p1-03bet0.19498e0ae1d5dac223383c39a2e58f04",
+                19: "Google|3744f365-78fe-424a-871e-f77a0a095356",
+                20: str(ip),
+                21: "bn",
+                22: str(self._data.open_id),
+                23: "8",
+                24: "Handheld",
+                25: "realme RMX3710",
+                26: "BD",
+                29: str(self._data.access_token),
+                30: 1,
+                41: "airtel now cirkle",
+                42: "WIFI",
+                57: "7428b253defc164018c604a1ebbfebdf",
+                60: 225554,
+                61: 155321,
+                62: 733,
+                64: 155845,
+                65: 225554,
+                66: 155845,
+                67: 225554,
+                73: 2,
+                74: "/data/app/~~ln8dFa29BUuPBtG4A-WwXQ==/com.dts.freefireth-tXx7bnxvKbykwJzwnEHs2Q==/lib/arm64",
+                76: 1,
+                77: "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/~~ln8dFa29BUuPBtG4A-WwXQ==/com.dts.freefireth-tXx7bnxvKbykwJzwnEHs2Q==/base.apk",
+                78: 3,
+                79: 2,
+                81: "64",
+                83: "2019121229",
+                85: 3,
+                86: "OpenGLES2",
+                87: 8191,
+                88: 8,
+                92: 9754,
+                93: "android",
+                94: "KqsHT+PFj/2sTPjf+unI9C5rnnStUzOFVqOADw9TI8tgL2bTnmzrBM/dEzyqy4BtAVua+w9mgLRIMrjXa67/qXm0pz5uQWsxC6sd8Um7OmMNHRmy",
+                95: 111207,
+                96: '{"cur_rate":[60,45,90],"support_etc2":false}',
+                97: 1,
+                99: "4",
+                100: "4",
+                102: bytes.fromhex("4455414f055f5f0336"),
+                104: 52972,
+                105: 1,
+                106: "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|https://core-bs.ggpolarbear.com/live/ABHotUpdates/|ac2c27398b1d5d95a4b6b6e04fa94066",
+                107: "1.7808b26c4b1c200c",
+            }
             login_url = self.base_url if str(self.base_url).endswith("/") else str(self.base_url) + "/"
             response = self.session.post(
                 "%sMajorLogin" % login_url,
@@ -556,53 +549,52 @@ class APIClient:
             fields[29] = str(tokendec.get("external_id", "")) if tokendec else ""
             fields[4] = "free fire"
             fields[5] = 1
-            fields[8] = "Android OS 12 / API-31 (SP1A.210812.016/G998BXXU3BUK8)"
+            fields[8] = "Android OS 15 / API-35 (AP3A.240617.008/T.R4T2.24e2a71-650ec)"
             fields[9] = "Handheld"
-            fields[10] = "Viettel"
+            fields[10] = "airtel now cirkle"
             fields[11] = "WIFI"
-            fields[12] = 1080
-            fields[13] = 2400
-            fields[14] = "420"
-            fields[15] = "ARM64 FP ASIMD AES | 2800 | 8"
-            fields[16] = 6000
-            fields[17] = "Adreno (TM) 660"
-            fields[18] = "OpenGL ES 3.2 build 25.1@6715691"
+            fields[12] = 1666
+            fields[13] = 750
+            fields[14] = "360"
+            fields[15] = "ARM64 FP ASIMD AES | 2000 | 8"
+            fields[16] = 7723
+            fields[17] = "Mali-G52 MC2"
+            fields[18] = "OpenGL ES 3.2 v1.r49p1-03bet0.19498e0ae1d5dac223383c39a2e58f04"
             fields[19] = self.device_id
             fields[20] = "114.10.83.229"
-            fields[21] = "vn"
+            fields[21] = "bn"
             fields[22] = str(self._data.open_id)
             fields[24] = "Handheld"
-            fields[25] = "samsung SM-G998B"
-            fields[41] = "Viettel"
+            fields[25] = "realme RMX3710"
+            fields[41] = "airtel now cirkle"
             fields[42] = "WIFI"
             fields[57] = str(tokendec.get("signature_md5", "7428b253defc164018c604a1ebbfebdf")) if tokendec else "7428b253defc164018c604a1ebbfebdf"
-            fields[60] = 233141
-            fields[61] = 172590
-            fields[62] = 902
-            fields[64] = 173114
-            fields[65] = 233141
-            fields[66] = 173114
-            fields[67] = 233141
-            fields[73] = 3
+            fields[60] = 225554
+            fields[61] = 155321
+            fields[62] = 733
+            fields[64] = 155845
+            fields[65] = 225554
+            fields[66] = 155845
+            fields[67] = 225554
+            fields[73] = 2
             fields[76] = 1
             fields[78] = 3
             fields[79] = 2
-            fields[83] = "2019121489"
+            fields[83] = "2019121229"
             fields[85] = 3
             fields[86] = "OpenGLES2"
             fields[87] = 8191
-            fields[88] = 4
-            fields[92] = 10968
-            fields[95] = 111107
+            fields[88] = 8
+            fields[92] = 9754
+            fields[95] = 111207
             fields[97] = 1
             fields[99] = str(self._data.platform)
             fields[100] = str(self._data.platform)
-            fields[102] = "4a501646550a090965"
-            fields[103] = 1
-            fields[104] = 1070
+            fields[102] = bytes.fromhex("4455414f055f5f0336")
+            fields[104] = 52972
             fields[105] = 1
-            fields[106] = "https://dl.ak.freefiremobile.com/live/ABHotUpdates/|https://core-ak.freefiremobile.com/live/ABHotUpdates/|9a9a493d643462570dc50320b28533d0"
-            fields[107] = "1.af7c82fd80a978e6"
+            fields[106] = "https://dl-bs.ggpolarbear.com/live/ABHotUpdates/|https://core-bs.ggpolarbear.com/live/ABHotUpdates/|ac2c27398b1d5d95a4b6b6e04fa94066"
+            fields[107] = "1.7808b26c4b1c200c"
             base = str(self._data.base_url or "")
             url = base.rstrip("/") + "/GetLoginData"
             host_header = base.replace("https://", "").replace("http://", "").rstrip("/")
