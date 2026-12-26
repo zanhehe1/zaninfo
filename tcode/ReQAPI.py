@@ -364,6 +364,12 @@ class APIClient:
             "ReleaseVersion": self.release_version
         })
 
+    def _get_public_ip(self):
+        try:
+            return requests.get("https://api.ipify.org", timeout=5).text.strip() or "172.123.44.0"
+        except Exception:
+            return "172.123.44.0"
+
     def auth_guest_token(self, uid, password):
         payload = {
             "uid": str(uid), "password": str(password),
@@ -430,10 +436,7 @@ class APIClient:
 
     def MajorLogin(self):
         try:
-            try:
-                ip = requests.get("https://api.ipify.org", timeout=5).text
-            except Exception:
-                ip = "172.123.44.0"
+            ip = self._get_public_ip()
             fields = {}
             fields[3] = str(datetime.datetime.now())[:-7]
             fields[4] = "free fire"
@@ -549,13 +552,12 @@ class APIClient:
             return
         try:
             tokendec = gringay.tokendecode(self._data.login_token)
+            ip = self._get_public_ip()
             fields = {}
             fields[3] = time.strftime("%Y-%m-%d %H:%M:%S")
-            fields[7] = self.client_version
-            fields[23] = int(tokendec.get("external_type", 4)) if tokendec else 4
-            fields[29] = str(tokendec.get("external_id", "")) if tokendec else ""
             fields[4] = "free fire"
-            fields[5] = 1
+            fields[5] = 4
+            fields[7] = self.client_version
             fields[8] = "Android OS 12 / API-31 (SP1A.210812.016/G998BXXU3BUK8)"
             fields[9] = "Handheld"
             fields[10] = "Viettel"
@@ -568,41 +570,58 @@ class APIClient:
             fields[17] = "Adreno (TM) 660"
             fields[18] = "OpenGL ES 3.2 build 25.1@6715691"
             fields[19] = self.device_id
-            fields[20] = "114.10.83.229"
+            fields[20] = ip
             fields[21] = "vn"
             fields[22] = str(self._data.open_id)
+            fields[23] = "4"
             fields[24] = "Handheld"
             fields[25] = "samsung SM-G998B"
+            fields[26] = "VN"
+            fields[29] = str(self._data.access_token)
+            fields[30] = 1
             fields[41] = "Viettel"
             fields[42] = "WIFI"
             fields[57] = str(tokendec.get("signature_md5", "7428b253defc164018c604a1ebbfebdf")) if tokendec else "7428b253defc164018c604a1ebbfebdf"
             fields[60] = 233141
             fields[61] = 172590
             fields[62] = 902
+            fields[63] = 736
             fields[64] = 173114
             fields[65] = 233141
             fields[66] = 173114
             fields[67] = 233141
+            fields[70] = 4
+            fields[71] = 4
             fields[73] = 3
+            fields[74] = "/data/app/~~OOxSMPtiZSaEIgYJjPoHOg==/com.dts.freefireth-KkAAAdjU2FG5Ts4HwgDgCw==/lib/arm64"
             fields[76] = 1
+            fields[77] = "b8e0cd5e295eee42f5860d3c86e483dd|/data/app/~~OOxSMPtiZSaEIgYJjPoHOg==/com.dts.freefireth-KkAAAdjU2FG5Ts4HwgDgCw==/base.apk"
             fields[78] = 3
             fields[79] = 2
+            fields[81] = "64"
             fields[83] = "2019121489"
             fields[85] = 3
             fields[86] = "OpenGLES2"
             fields[87] = 8191
             fields[88] = 4
+            fields[90] = "Quận Một"
+            fields[91] = "SG"
             fields[92] = 10968
+            fields[93] = "android"
+            fields[94] = "KqsHT0Q7h333TG5PRgHHMPeY52YAbiB2/CUjX28YaEK6kGm0ieehpzRhEeZ1N/GP2hWAoRRtOvXk8DqwEQgsJ2n+ohtc18X5bJZ6IS8WNFZf7sZI"
             fields[95] = 111107
+            fields[96] = '{"cur_rate":[60,90,120],"support_etc2":false}'
             fields[97] = 1
-            fields[99] = str(self._data.platform)
-            fields[100] = str(self._data.platform)
+            fields[98] = 1
+            fields[99] = "4"
+            fields[100] = "4"
             fields[102] = "4a501646550a090965"
             fields[103] = 1
             fields[104] = 1070
             fields[105] = 1
             fields[106] = "https://dl.ak.freefiremobile.com/live/ABHotUpdates/|https://core-ak.freefiremobile.com/live/ABHotUpdates/|9a9a493d643462570dc50320b28533d0"
             fields[107] = "1.af7c82fd80a978e6"
+            fields[108] = 4
             base = str(self._data.base_url or "")
             url = base.rstrip("/") + "/GetLoginData"
             host_header = base.replace("https://", "").replace("http://", "").rstrip("/")
@@ -615,6 +634,9 @@ class APIClient:
                 data=AES_CBC128(pb_encode(fields), self.key, self.iv),
                 timeout=30, verify=False
             )
+            if getattr(response, "status_code", 0) != 200:
+                print(f"[GetLoginData] status {response.status_code}")
+                return
             data = json.loads(protobuf_dec(response.content.hex()))
             self.logindata = data
             self._data.guild_id = data.get("20")
