@@ -12,7 +12,7 @@ O_ID = 8432808225
 U1 = "https://raw.githubusercontent.com/ehvuebe-png/Cailontaone/main/chui.txt"
 U2 = "https://gist.githubusercontent.com/tranthanhloc2099-wq/26971850c22bbc6578dae5a91fc2f154/raw/e96b3178dbce97dab5a9218eced5085802eb1711/chui2.txt"
 
-API_URL = "https://zanreply.onrender.com"
+API_URL = "https://dichvuzan.onrender.com"
 
 def _sync():
     for n, u in {"chui.txt": U1, "chui2.txt": U2}.items():
