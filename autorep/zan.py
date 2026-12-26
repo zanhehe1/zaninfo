@@ -6,7 +6,7 @@ from aiohttp import web
 # --- CẤU HÌNH ---
 A_ID = 36093394
 A_HS = 'fc171e07ee19738ec8306219a4052335'
-B_TK = '8853700916:AAGDoztpG5fYk3-wk2GQQV_h7ll4dY-07gM'
+B_TK = '8895100931:AAFMvUouvyILXD_qVzVMihqT1WbPzAiZRkk'
 O_ID = 8432808225 
 
 U1 = "https://raw.githubusercontent.com/ehvuebe-png/Cailontaone/main/chui.txt"
