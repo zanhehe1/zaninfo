@@ -1,21 +1,46 @@
 """
-ttoan.py — Proto/packet builders OB56
+ttoan.py — Proto/packet builders đồng bộ với ReQAPI.py
+- Lấy version động qua bdversion() (hoặc env FF_GAME_VERSION / FF_RELEASE_VERSION)
 - AES key/iv OB56
 - Magic online 73 15 (VN) / 73 19 (BD) / 73 14 (IND)
 - Magic chat 6d 19
 - parse_0500 giữ nguyên (đọc được)
 """
+import os
 import time
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad
 from protobuf_decoder.protobuf_decoder import Parser
 
-# ============ CONST OB56 ============
+# ============ CONST OB56 / SYNC ReQAPI ============
 AES_KEY = bytes([52, 62, 33, 63, 68, 77, 70, 42, 52, 85, 43, 58, 84, 36, 46, 52])
 AES_IV  = bytes([116, 114, 117, 49, 42, 101, 78, 33, 116, 73, 67, 46, 98, 125, 106, 126])
 
-OB56_GAME_VERSION = "2.133.21"
-OB56_VERSION_CODE = "2019121489"
+
+def _fetch_version_info():
+    env_ver = os.environ.get("FF_GAME_VERSION", "").strip()
+    env_rel = os.environ.get("FF_RELEASE_VERSION", "").strip()
+    ver = env_ver or None
+    rel = env_rel or None
+
+    if not ver or not rel:
+        try:
+            from ReQAPI import bdversion
+            info = bdversion(ver) or {}
+            ver = ver or info.get("remote_version")
+            rel = rel or info.get("latest_release_version")
+        except Exception:
+            pass
+
+    return (
+        str(ver or "1.135.3").strip(),
+        str(rel or "OB56").strip(),
+    )
+
+
+GAME_VERSION, RELEASE_VERSION = _fetch_version_info()
+OB56_GAME_VERSION = GAME_VERSION
+OB56_VERSION_CODE = os.environ.get("FF_VERSION_CODE", "2019121489").strip()
 
 REGION_CODE_MAP = {
     "VN": "01", "IND": "14", "BD": "19", "ME": "15",
@@ -30,14 +55,17 @@ REGION_IDC_MAP = {
 
 # ============ HELPERS ============
 def _vr(n):
-    if n < 0: n &= 0xFFFFFFFFFFFFFFFF
+    if n < 0:
+        n &= 0xFFFFFFFFFFFFFFFF
     out = []
     while True:
         b = n & 0x7F
         n >>= 7
-        if n: b |= 0x80
+        if n:
+            b |= 0x80
         out.append(b)
-        if not n: break
+        if not n:
+            break
     return bytes(out)
 
 
@@ -70,7 +98,8 @@ def _gene_pk(pk_hex, pkt_type, key, iv):
     v = iv if iv else AES_IV
     enc_hex = AES.new(k, AES.MODE_CBC, v).encrypt(pad(bytes.fromhex(pk_hex), 16)).hex()
     h = hex(len(enc_hex) // 2)[2:]
-    if len(h) == 1: h = "0" + h
+    if len(h) == 1:
+        h = "0" + h
     head = {2: "000000", 3: "00000", 4: "0000", 5: "000"}.get(len(h), "")
     return bytes.fromhex(pkt_type + head + h + enc_hex)
 
@@ -82,15 +111,16 @@ def _gp_build(fields, region_code, key, iv):
     payload = _proto(dict(fields[1:]))
     enc = AES.new(k, AES.MODE_CBC, v).encrypt(pad(payload, 16)).hex()
     length = hex(len(enc) // 2)[2:]
-    zeros = '0' * (8 - len(length)) if len(length) < 8 else ''
+    zeros = "0" * (8 - len(length)) if len(length) < 8 else ""
     return bytes.fromhex("%02x%s%s%s%s" % (header_type, region_code, zeros, length, enc))
 
 
 # ============ 1. MỞ TEAM (CMD 1) ============
-def create_team(team_size, region_code, idc, region, key, iv, game_version=OB56_GAME_VERSION):
+def create_team(team_size, region_code, idc, region, key, iv, game_version=None):
     reg_up = (region or "VN").upper()
     idc_bytes = str(idc or get_idc(reg_up)).encode()
     proto_team_size = 3 if int(team_size) >= 3 else max(1, int(team_size))
+    ver = str(game_version or GAME_VERSION).strip()
     sub2 = {
         2: bytes.fromhex("011d"),
         3: 15,
@@ -106,7 +136,7 @@ def create_team(team_size, region_code, idc, region, key, iv, game_version=OB56_
             3: "7e585d55",
             4: "y[Z]",
             6: 12,
-            8: game_version or OB56_GAME_VERSION,
+            8: ver,
             9: 3,
             10: 1,
         },
@@ -125,33 +155,40 @@ def leave_team(uid, region_code, key, iv):
 
 
 # ============ 3. JOIN CODE (CMD 4) ============
-def join_code(team_code, region_code, key, iv):
+def join_code(team_code, region_code, key, iv, game_version=None, region="VN", idc=None):
+    reg_up = (region or "VN").upper()
+    idc_bytes = str(idc or get_idc(reg_up)).encode()
+    ver_bytes = str(game_version or GAME_VERSION).strip().encode("utf-8")
     fields = [(0, 5), (1, 4), (2, {
-        11: {1: b'IDC1', 2: 3000, 3: b'VN'},
-        13: b'vn', 16: b'O\x19',
+        11: {1: idc_bytes, 2: 3000, 3: reg_up.encode()},
+        13: reg_up.lower().encode(),
+        16: b"O\x19",
         20: [{1: 3, 2: 391}, {1: 4, 2: 385}, {1: 5, 2: 192},
              {1: 29, 2: 204}, {1: 22, 2: 120}, {1: 14, 2: 175}, {1: 21}],
-        23: b'a_2045012438551707759',
-        24: b'https://dl-sg-production.freefiremobile.com/D5A73B5E05EC88BB7181_7104104913_107_1767710870_0',
+        23: b"a_2045012438551707759",
+        24: b"https://dl-sg-production.freefiremobile.com/D5A73B5E05EC88BB7181_7104104913_107_1767710870_0",
         27: {1: 55, 2: 8},
         4: b"\x01\x07\t\n\x0b\x12\x19\x1a ')",
         5: str(team_code).encode(),
-        6: 6, 8: 1,
+        6: 6,
+        8: 1,
         9: {
-            1: b'080380301ABA279402010000000000000005000100040000F1FA740A0F0000004676251400000000000000000000000000000000000000ff00000000cacfa16d',
+            1: b"080380301ABA279402010000000000000005000100040000F1FA740A0F0000004676251400000000000000000000000000000000000000ff00000000cacfa16d",
             10: 2,
-            11: b'\x03bbSQ67nzZ/J0AdV2KyoVlYRIvdLC0ggc1SIsxSJO8MXrgUkvxAkmhEqpVCVKdh4a7LxqKFYvy+y5zjI+1dGPHOuVubJoKDp0pr/Yq6MttgXgfYtvMrbAt6vRoRLEEpda3wLewWn00dRBgYY9M3nZVWmaVaxLsI8erqaJNKudc8L0KcKhQy5gzD9xT+PhpDNC4aENmAzy0dZwlIpf4CAwzXcRGS2UsDipni8CqiTrFh/JkipNOLxUAr4lTLoDMBBLocusy/+u8+MgrgO4PETOy0fVThcf4XbHbbKbob06z0LKcYCtK3kPYs+wUJzZHvDmMTNQG56raMMKlvbfBfyw/Ch3MkoOsBK/VwFbSseEQFyqBNBfVov55UCK6ggZQNcYX5TeVXWUYe8QYadeLelsF1IXmWxj/sqlUdz6BT6qfhcDrWXT1grfKjmntvHTdCbJzut57sbsuTk5yBvPYN2eahhpeWJoG3JUGEqKeLBCyLcIO1+KBm1PqV9iRrY5yYWCXFlVnowSZySFSZPkh220l/L2tYlPFGxWWcunSBGkpJ7HwiTxekah+4J7OskqQL7bUHMbC8aQCzHBwHe3aoZLCA==',
+            11: b"\x03bbSQ67nzZ/J0AdV2KyoVlYRIvdLC0ggc1SIsxSJO8MXrgUkvxAkmhEqpVCVKdh4a7LxqKFYvy+y5zjI+1dGPHOuVubJoKDp0pr/Yq6MttgXgfYtvMrbAt6vRoRLEEpda3wLewWn00dRBgYY9M3nZVWmaVaxLsI8erqaJNKudc8L0KcKhQy5gzD9xT+PhpDNC4aENmAzy0dZwlIpf4CAwzXcRGS2UsDipni8CqiTrFh/JkipNOLxUAr4lTLoDMBBLocusy/+u8+MgrgO4PETOy0fVThcf4XbHbbKbob06z0LKcYCtK3kPYs+wUJzZHvDmMTNQG56raMMKlvbfBfyw/Ch3MkoOsBK/VwFbSseEQFyqBNBfVov55UCK6ggZQNcYX5TeVXWUYe8QYadeLelsF1IXmWxj/sqlUdz6BT6qfhcDrWXT1grfKjmntvHTdCbJzut57sbsuTk5yBvPYN2eahhpeWJoG3JUGEqKeLBCyLcIO1+KBm1PqV9iRrY5yYWCXFlVnowSZySFSZPkh220l/L2tYlPFGxWWcunSBGkpJ7HwiTxekah+4J7OskqQL7bUHMbC8aQCzHBwHe3aoZLCA==",
             2: 33,
-            3: b'uZ_T\x10\x08\x08O\x06\x03\x0b\nU\x02\x02\x01\x0e\x0e\x03\x06Q\x02\n\x04P\x06\x02\\Y\x03PQWU\x05QR\x02\rZ\x10\x02\x02Ov^CEJ\x11\x08\x1f\x02\x1a\x10\x02\x01O\x1aAir_TCwr]UHfzH\x18Z\\K\x06QDBiUib\x0e\x10\x02O\x18\x06^t\x16j\x02Az\x06PdDcq\x16UVAFIDQ`\x01\x02\r\x05\x10\x02\x00OPK\n\x02\x01sK\x0bP\x06x\x07U\x05\x1aKM\x0eqG\x03\x03`zyWb\x04\x1b\x0bO\\Kk\n|G\n{\nfbXU[\x04vXCPRIB{IfX@\x0c\x10\x0bDeaDu\x06{q_\x05\x12ZAZ_\\`YpR_\x16sCt[w\x0b\x0e\x10\x08O\x0cMJRKZg\x04\x7f\tqky\x18^UPJdYGE`lf^~\x0e\x10\x02\x0bMR\x0eyu|BPKByT\x06jB{\\]ZX_R\x04\x7f\x16i]D\x0e\x10\x00Op\x1e\x7f_rKx|{G_riw~YJvbg[rrgv|_\x0e\x10\x07O\x02\x7f\x1cgXir|JDg{e[W\x7ftN\x18@\x01q\x03j\x1ch\\\x04\x1b\x01\x03O\x07a\x03\x0bpfn\x7ff@rwgp}\x7f@\tyEazI\x07YZx\x0e\x1a\rOQ\x02|APtu@Pig\x04t^fJ_\x01gOupFf\x03\x06v\x0e',
-            4: b'}\\]V', 6: 11,
-            7: b'\x17\rydRQ\x00w\x17\x17',
-            8: b'1.130.20', 9: 3,
+            3: b"uZ_T\x10\x08\x08O\x06\x03\x0b\nU\x02\x02\x01\x0e\x0e\x03\x06Q\x02\n\x04P\x06\x02\\Y\x03PQWU\x05QR\x02\rZ\x10\x02\x02Ov^CEJ\x11\x08\x1f\x02\x1a\x10\x02\x01O\x1aAir_TCwr]UHfzH\x18Z\\K\x06QDBiUib\x0e\x10\x02O\x18\x06^t\x16j\x02Az\x06PdDcq\x16UVAFIDQ`\x01\x02\r\x05\x10\x02\x00OPK\n\x02\x01sK\x0bP\x06x\x07U\x05\x1aKM\x0eqG\x03\x03`zyWb\x04\x1b\x0bO\\Kk\n|G\n{\nfbXU[\x04vXCPRIB{IfX@\x0c\x10\x0bDeaDu\x06{q_\x05\x12ZAZ_\\`YpR_\x16sCt[w\x0b\x0e\x10\x08O\x0cMJRKZg\x04\x7f\tqky\x18^UPJdYGE`lf^~\x0e\x10\x02\x0bMR\x0eyu|BPKByT\x06jB{\\]ZX_R\x04\x7f\x16i]D\x0e\x10\x00Op\x1e\x7f_rKx|{G_riw~YJvbg[rrgv|_\x0e\x10\x07O\x02\x7f\x1cgXir|JDg{e[W\x7ftN\x18@\x01q\x03j\x1ch\\\x04\x1b\x01\x03O\x07a\x03\x0bpfn\x7ff@rwgp}\x7f@\tyEazI\x07YZx\x0e\x1a\rOQ\x02|APtu@Pig\x04t^fJ_\x01gOupFf\x03\x06v\x0e",
+            4: b"}]]V",
+            6: 11,
+            7: b"\x17\rydRQ\x00w\x17\x17",
+            8: ver_bytes,
+            9: 3,
         },
     })]
     return _gp_build(fields, region_code, key, iv)
 
 
-def join_code_compact(team_code, region_code, key, iv, region="VN", idc=None, game_version=OB56_GAME_VERSION):
+def join_code_compact(team_code, region_code, key, iv, region="VN", idc=None, game_version=None):
     """Fallback CMD 4 compact payload without stale blob fields 9/20/23/24."""
     reg_up = (region or "VN").upper()
     idc_bytes = str(idc or get_idc(reg_up)).encode()
@@ -163,16 +200,18 @@ def join_code_compact(team_code, region_code, key, iv, region="VN", idc=None, ga
         13: reg_up.lower().encode(),
     })]
     return _gp_build(fields, region_code, key, iv)
+
+
 # ============ 4. AUTH CHAT (CMD 3) ============
 def auth_chat(auth_type, uid, code, key, iv):
     fields = {1: auth_type, 2: {1: int(uid), 3: "en", 4: str(code)}}
-    return _gene_pk(_proto(fields).hex(), '1215', key, iv)
+    return _gene_pk(_proto(fields).hex(), "1215", key, iv)
 
 
 # ============ 4b. QUIT CHAT (CMD 4) ============
 def quit_chat(owner, key, iv):
     fields = {1: 4, 2: {1: int(owner), 3: "en"}}
-    return _gene_pk(_proto(fields).hex(), '1215', key, iv)
+    return _gene_pk(_proto(fields).hex(), "1215", key, iv)
 
 
 # ============ 5. CHAT SQUAD ============
@@ -190,7 +229,7 @@ def send_chat_squad(msg, uid, msg_type=0, key=None, iv=None):
     }
     body = _proto(fields)
     protobuf = "080112" + _vr(len(body)).hex() + body.hex()
-    return _gene_pk(protobuf, '1201', key, iv)
+    return _gene_pk(protobuf, "1201", key, iv)
 
 
 # ============ 6. GHOST NAME (CMD 61) ============
@@ -206,10 +245,10 @@ def ghost_name(owner_uid, ghost_text, secret_code, key, iv):
                 5: 12, 6: 9999999, 7: 1,
                 8: {2: 1, 3: 1}, 9: 3,
             },
-            3: str(secret_code or ''),
+            3: str(secret_code or ""),
         },
     }
-    return _gene_pk(_proto(fields).hex(), '0501', key, iv)
+    return _gene_pk(_proto(fields).hex(), "0501", key, iv)
 
 
 # ============ 7. AUTH SOCKET OB56 ============
@@ -257,23 +296,30 @@ def parse_0500(pkt):
                     res["all_uids"].add(int(sf.data))
                 elif sf.field == 11:
                     sc = sf.data
-                    if isinstance(sc, bytes): sc = sc.decode("utf-8", errors="ignore")
-                    if sc: res["squad_code"] = str(sc)
+                    if isinstance(sc, bytes):
+                        sc = sc.decode("utf-8", errors="ignore")
+                    if sc:
+                        res["squad_code"] = str(sc)
                 elif sf.field == 14:
                     sc = sf.data
-                    if isinstance(sc, bytes): sc = sc.decode("utf-8", errors="ignore")
-                    if sc: res["chat_channel"] = str(sc)
+                    if isinstance(sc, bytes):
+                        sc = sc.decode("utf-8", errors="ignore")
+                    if sc:
+                        res["chat_channel"] = str(sc)
                 elif sf.field == 17 and sf.wire_type == "varint":
                     res["chat_code_int"] = int(sf.data)
                 elif sf.field == 31:
                     sc = sf.data
-                    if isinstance(sc, bytes): sc = sc.decode("utf-8", errors="ignore")
-                    if sc: res["secret_code"] = str(sc)
+                    if isinstance(sc, bytes):
+                        sc = sc.decode("utf-8", errors="ignore")
+                    if sc:
+                        res["secret_code"] = str(sc)
                 elif sf.field == 6 and sf.wire_type == "length_delimited":
                     for mf in sf.data.results:
                         if mf.field == 1 and mf.wire_type == "varint":
                             v = int(mf.data)
-                            if v > 10000: res["all_uids"].add(v)
+                            if v > 10000:
+                                res["all_uids"].add(v)
     except Exception:
         pass
     return res
@@ -290,15 +336,22 @@ def get_region_code(logindata, region):
     rmap = {}
     if isinstance(raw, list):
         for it in raw:
-            if not isinstance(it, dict): continue
+            if not isinstance(it, dict):
+                continue
             k1, k2 = it.get("1", it.get(1)), it.get("2", it.get(2))
-            if isinstance(k1, dict) and "data" in k1: k1 = k1["data"]
-            if isinstance(k2, dict) and "data" in k2: k2 = k2["data"]
-            if k1 is None or k2 is None: continue
-            try: rmap[str(k2).upper()] = "%02X" % int(k1)
-            except Exception: pass
+            if isinstance(k1, dict) and "data" in k1:
+                k1 = k1["data"]
+            if isinstance(k2, dict) and "data" in k2:
+                k2 = k2["data"]
+            if k1 is None or k2 is None:
+                continue
+            try:
+                rmap[str(k2).upper()] = "%02X" % int(k1)
+            except Exception:
+                pass
     return rmap.get(up) or REGION_CODE_MAP.get(up, "15")
 
 
 def get_idc(region):
     return REGION_IDC_MAP.get((region or "VN").upper(), "IDC3")
+
