@@ -1,7 +1,7 @@
 [CHAT]
 [b][c][FF0000]CHA GAR[c]ENA XIN THÔNG BÁO !
 
-[b][c][FFFF00]Ai gặp được tin nhắn này thì ib nhận li[b]ke free.
+[b][c][FFFF00]Ai gặp được tin nhắn này thì ib nhận 200 li[b]ke free.
 
 [b][c][FF001E]Dịch vụ bot team5, buff li[c]ke uy tín, vui lòng li[b]ên h[c]ệ qua TikTok:
 
@@ -12,7 +12,7 @@
 
 [b][c][FFFFFF]Tiktok: [FF00FF]@nqzan09_
 
-[b][c][00FF00]Ai gặp thì đừng khó chịu nhé vì khó chịu thì m cũng đâu làm được gì =)))
+[b][c][00FF00]xin lỗi vì đã làm phiền.
 
 [GHOST]
 [b][c][FFFFFF] Tiktok: [FF0000]@nqzan09_
