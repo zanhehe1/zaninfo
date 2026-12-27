@@ -213,13 +213,31 @@ def quit_chat(owner, key, iv):
     fields = {1: 4, 2: {1: int(owner), 3: "en"}}
     return _gene_pk(_proto(fields).hex(), "1215", key, iv)
 
-
-# ============ 5. CHAT SQUAD ============
-def send_chat_squad(msg, uid, msg_type=0, key=None, iv=None):
+# ============ 5. CHAT SQUAD — AVATAR + BADGE VIP 8 ============
+def send_chat_squad(msg, uid, msg_type=0, key=None, iv=None,
+                    nickname="Josh1X5c9y", avatar_id=902000237,
+                    badge_id=901027033, level=228,
+                    badge_type=11, badge_sub=101):
+    """
+    Chat squad với avatar + badge VIP 8.
+    - avatar_id: 902000237 (giống getavatar() trong lib.py)
+    - badge_id: 901027033 (VIP 8)
+    - level: 228
+    - badge_type: 11
+    - badge_sub: 101
+    """
     fields = {
         1: int(uid), 2: int(uid), 3: int(msg_type), 4: str(msg),
         5: 1710537479, 7: 2,
-        9: {1: "Josh1X5c9y", 2: 902000074, 4: 330, 7: 2},
+        9: {
+            1: str(nickname),
+            2: int(avatar_id),
+            3: int(badge_id),
+            4: int(level),
+            7: 2,
+            10: int(badge_type),
+            11: int(badge_sub),
+        },
         10: "ar", 11: 1, 12: 1,
         13: {
             1: "https://lh3.googleusercontent.com/a/ACg8ocJSmS1omtLmOqTlRqfY7Kpt2xPqBZYYULNE7uoWSHyG=s96-c",
@@ -229,8 +247,7 @@ def send_chat_squad(msg, uid, msg_type=0, key=None, iv=None):
     }
     body = _proto(fields)
     protobuf = "080112" + _vr(len(body)).hex() + body.hex()
-    return _gene_pk(protobuf, "1201", key, iv)
-
+    return _gene_pk(protobuf, '1201', key, iv)
 
 # ============ 6. GHOST NAME (CMD 61) ============
 def ghost_name(owner_uid, ghost_text, secret_code, key, iv):
