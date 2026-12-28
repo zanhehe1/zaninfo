@@ -73,7 +73,12 @@
             "auth_bot_login": {
                 "access_token": "8330304972:A1CC4819410F43063D2CD80A3ACA37B7F9F3158ACAC7B9E336E47C708A380CF3"
             },
-            "access_bot": [],
+            "access_bot": [
+                {
+                    "uid": 3391643669,
+                    "expire": "2027-04-04 09:59:54"
+                }
+            ],
             "active-clan": true,
             "botid": 18837708422,
             "nickname": "nguynÂ quy"
@@ -83,7 +88,12 @@
             "auth_bot_login": {
                 "access_token": "8330351856:2529CFD4971D2D014381AED64BF760FFC4B87DD671BB15FF45F4AE310113C5DE"
             },
-            "access_bot": [],
+            "access_bot": [
+                {
+                    "uid": 3391643669,
+                    "expire": "2027-04-04 10:00:00"
+                }
+            ],
             "active-clan": true,
             "botid": 18837834579,
             "nickname": "nguynÂ quy."
@@ -116,6 +126,10 @@
                 {
                     "uid": 18457983435,
                     "expire": "2027-03-31 14:48:08"
+                },
+                {
+                    "uid": 1762275127,
+                    "expire": "2026-12-27 05:01:28"
                 }
             ],
             "active-clan": true,
@@ -136,6 +150,64 @@
             "active-clan": true,
             "botid": 19517571539,
             "nickname": "thjenÂ nhan@"
+        },
+        {
+            "bot_id": 34,
+            "auth_bot_login": {
+                "access_token": "4e9efa50b90b3c9fcd7595b860c4f2faf1029496a2c3c14cdff697936ccc842d"
+            },
+            "access_bot": [
+                {
+                    "uid": 1331676255,
+                    "expire": "2027-01-21 14:33:57"
+                },
+                {
+                    "uid": 306159034,
+                    "expire": "2027-01-22 11:26:08"
+                }
+            ],
+            "active-clan": true,
+            "botid": 19554253359,
+            "nickname": "NgAnhKiet@29"
+        },
+        {
+            "bot_id": 36,
+            "auth_bot_login": {
+                "access_token": "5c18b51ec1d6eeeae3aba76240beb0a1220027b63545d8dea5bccee0733786d8"
+            },
+            "access_bot": [
+                {
+                    "uid": 19516814095,
+                    "expire": "2027-01-03 11:29:34"
+                },
+                {
+                    "uid": 527758570,
+                    "expire": "2027-01-03 11:30:01"
+                }
+            ],
+            "active-clan": true,
+            "botid": 19516814095,
+            "nickname": "wdcsaq@_0833"
+        },
+        {
+            "bot_id": 37,
+            "auth_bot_login": {
+                "access_token": "8597875234:F3FED0F9587179BDFFC58840F1D5A90D4A5EA5420AA51273EC6117679D052795"
+            },
+            "access_bot": [],
+            "active-clan": true,
+            "botid": 19506565650,
+            "nickname": "cucÂ cunw"
+        },
+        {
+            "bot_id": 38,
+            "auth_bot_login": {
+                "access_token": "8629229151:E974BEC93CDAD036C4E4B937190C73D20056664EB33BDE1EBE8541837AF66A9C"
+            },
+            "access_bot": [],
+            "active-clan": true,
+            "botid": 19588158006,
+            "nickname": "teddyØØØ"
         }
     ]
 }
