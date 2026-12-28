@@ -20,6 +20,9 @@ from ReQAPI import *
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
+AES_KEY = bytes([52, 62, 33, 63, 68, 77, 70, 42, 52, 85, 43, 58, 84, 36, 46, 52])
+AES_IV = bytes([116, 114, 117, 49, 42, 101, 78, 33, 116, 73, 67, 46, 98, 125, 106, 126])
+
 
 def log(*args, **kwargs):
     print(*args, flush=True, **kwargs)
@@ -4503,8 +4506,8 @@ def request_join_clan(jwt_token, clan_id, region="VN"):
     from Crypto.Cipher import AES
     from Crypto.Util.Padding import pad
     
-    KEY = bytes([89,103,38,116,99,37,68,69,117,104,54,37,90,99,94,56])
-    IV = bytes([54,111,121,90,68,114,50,50,69,51,121,99,104,106,77,37])
+    AES_KEY = bytes([52, 62, 33, 63, 68, 77, 70, 42, 52, 85, 43, 58, 84, 36, 46, 52])
+    AES_IV  = bytes([116, 114, 117, 49, 42, 101, 78, 33, 116, 73, 67, 46, 98, 125, 106, 126])
     
     # Dùng endpoint cũ ppmainecoonghj cho đồng bộ với bot
     REGION_SERVER_MAP = {
@@ -4528,7 +4531,7 @@ def request_join_clan(jwt_token, clan_id, region="VN"):
     msg = ReqCLan_pb2.MyMessage()
     msg.field_1 = int(clan_id)
     
-    cipher = AES.new(KEY, AES.MODE_CBC, IV)
+    cipher = AES.new(AES_KEY, AES.MODE_CBC, AES_IV)
     encrypted = cipher.encrypt(pad(msg.SerializeToString(), AES.block_size))
     
     headers = {
@@ -4564,8 +4567,8 @@ def quit_clan(jwt_token, clan_id, region="VN"):
     from Crypto.Cipher import AES
     from Crypto.Util.Padding import pad
     
-    KEY = bytes([89,103,38,116,99,37,68,69,117,104,54,37,90,99,94,56])
-    IV = bytes([54,111,121,90,68,114,50,50,69,51,121,99,104,106,77,37])
+    AES_KEY = bytes([52, 62, 33, 63, 68, 77, 70, 42, 52, 85, 43, 58, 84, 36, 46, 52])
+    AES_IV  = bytes([116, 114, 117, 49, 42, 101, 78, 33, 116, 73, 67, 46, 98, 125, 106, 126])
     
     # Dùng endpoint cũ ppmainecoonghj cho đồng bộ với bot
     REGION_SERVER_MAP = {
@@ -4589,7 +4592,7 @@ def quit_clan(jwt_token, clan_id, region="VN"):
     msg = QuitClanReq_pb2.QuitClanReq()
     msg.field_1 = int(clan_id)
     
-    cipher = AES.new(KEY, AES.MODE_CBC, IV)
+    cipher = AES.new(AES_KEY, AES.MODE_CBC, AES_IV)
     encrypted = cipher.encrypt(pad(msg.SerializeToString(), AES.block_size))
     
     headers = {
@@ -4625,8 +4628,8 @@ def change_bio_via_token(jwt_token, bio_text):
     from Crypto.Util.Padding import pad
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
     
-    KEY = bytes([89, 103, 38, 116, 99, 37, 68, 69, 117, 104, 54, 37, 90, 99, 94, 56])
-    IV = bytes([54, 111, 121, 90, 68, 114, 50, 50, 69, 51, 121, 99, 104, 106, 77, 37])
+    AES_KEY = bytes([52, 62, 33, 63, 68, 77, 70, 42, 52, 85, 43, 58, 84, 36, 46, 52])
+    AES_IV  = bytes([116, 114, 117, 49, 42, 101, 78, 33, 116, 73, 67, 46, 98, 125, 106, 126])
     
     def encode_varint(n):
         result = []
@@ -4690,7 +4693,7 @@ def change_bio_via_token(jwt_token, bio_text):
     for url in endpoints:
         try:
             proto = build_bio_proto(bio_text)
-            cipher = AES.new(KEY, AES.MODE_CBC, IV)
+            cipher = AES.new(AES_KEY, AES.MODE_CBC, AES_IV)
             encrypted = cipher.encrypt(pad(proto, AES.block_size))
             resp = requests.post(url, headers=headers, data=encrypted, verify=False, timeout=10)
             if resp.status_code == 200:
@@ -5115,8 +5118,8 @@ def request_join_clan(jwt_token, clan_id, region="VN"):
     from Crypto.Cipher import AES
     from Crypto.Util.Padding import pad
     
-    KEY = bytes([89,103,38,116,99,37,68,69,117,104,54,37,90,99,94,56])
-    IV = bytes([54,111,121,90,68,114,50,50,69,51,121,99,104,106,77,37])
+    AES_KEY = bytes([52, 62, 33, 63, 68, 77, 70, 42, 52, 85, 43, 58, 84, 36, 46, 52])
+    AES_IV  = bytes([116, 114, 117, 49, 42, 101, 78, 33, 116, 73, 67, 46, 98, 125, 106, 126])
     
     # Dùng endpoint cũ ppmainecoonghj cho đồng bộ với bot
     REGION_SERVER_MAP = {
@@ -5140,7 +5143,7 @@ def request_join_clan(jwt_token, clan_id, region="VN"):
     msg = ReqCLan_pb2.MyMessage()
     msg.field_1 = int(clan_id)
     
-    cipher = AES.new(KEY, AES.MODE_CBC, IV)
+    cipher = AES.new(AES_KEY, AES.MODE_CBC, AES_IV)
     encrypted = cipher.encrypt(pad(msg.SerializeToString(), AES.block_size))
     
     headers = {
@@ -5175,8 +5178,8 @@ def quit_clan(jwt_token, clan_id, region="VN"):
     from Crypto.Cipher import AES
     from Crypto.Util.Padding import pad
     
-    KEY = bytes([89,103,38,116,99,37,68,69,117,104,54,37,90,99,94,56])
-    IV = bytes([54,111,121,90,68,114,50,50,69,51,121,99,104,106,77,37])
+    AES_KEY = bytes([52, 62, 33, 63, 68, 77, 70, 42, 52, 85, 43, 58, 84, 36, 46, 52])
+    AES_IV  = bytes([116, 114, 117, 49, 42, 101, 78, 33, 116, 73, 67, 46, 98, 125, 106, 126])
     
     # Dùng endpoint cũ ppmainecoonghj cho đồng bộ với bot
     REGION_SERVER_MAP = {
@@ -5200,7 +5203,7 @@ def quit_clan(jwt_token, clan_id, region="VN"):
     msg = QuitClanReq_pb2.QuitClanReq()
     msg.field_1 = int(clan_id)
     
-    cipher = AES.new(KEY, AES.MODE_CBC, IV)
+    cipher = AES.new(AES_KEY, AES.MODE_CBC, AES_IV)
     encrypted = cipher.encrypt(pad(msg.SerializeToString(), AES.block_size))
     
     headers = {
@@ -6111,8 +6114,8 @@ def change_bio_via_token(jwt_token, bio_text):
     from Crypto.Util.Padding import pad
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
     
-    KEY = bytes([89, 103, 38, 116, 99, 37, 68, 69, 117, 104, 54, 37, 90, 99, 94, 56])
-    IV = bytes([54, 111, 121, 90, 68, 114, 50, 50, 69, 51, 121, 99, 104, 106, 77, 37])
+    AES_KEY = bytes([52, 62, 33, 63, 68, 77, 70, 42, 52, 85, 43, 58, 84, 36, 46, 52])
+    AES_IV  = bytes([116, 114, 117, 49, 42, 101, 78, 33, 116, 73, 67, 46, 98, 125, 106, 126])
     
     def encode_varint(n):
         result = []
@@ -6176,7 +6179,7 @@ def change_bio_via_token(jwt_token, bio_text):
     for url in endpoints:
         try:
             proto = build_bio_proto(bio_text)
-            cipher = AES.new(KEY, AES.MODE_CBC, IV)
+            cipher = AES.new(AES_KEY, AES.MODE_CBC, AES_IV)
             encrypted = cipher.encrypt(pad(proto, AES.block_size))
             resp = requests.post(url, headers=headers, data=encrypted, verify=False, timeout=10)
             if resp.status_code == 200:
