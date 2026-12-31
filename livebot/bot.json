@@ -171,25 +171,6 @@
             "nickname": "NgAnhKiet@29"
         },
         {
-            "bot_id": 36,
-            "auth_bot_login": {
-                "access_token": "5c18b51ec1d6eeeae3aba76240beb0a1220027b63545d8dea5bccee0733786d8"
-            },
-            "access_bot": [
-                {
-                    "uid": 19516814095,
-                    "expire": "2027-01-03 11:29:34"
-                },
-                {
-                    "uid": 527758570,
-                    "expire": "2027-01-03 11:30:01"
-                }
-            ],
-            "active-clan": true,
-            "botid": 19516814095,
-            "nickname": "wdcsaq@_0833"
-        },
-        {
             "bot_id": 37,
             "auth_bot_login": {
                 "access_token": "8597875234:F3FED0F9587179BDFFC58840F1D5A90D4A5EA5420AA51273EC6117679D052795"
@@ -208,6 +189,21 @@
             "active-clan": true,
             "botid": 19588158006,
             "nickname": "teddyØØØ"
+        },
+        {
+            "bot_id": 39,
+            "auth_bot_login": {
+                "access_token": "8553979728:3BF5F31811AC77F4F95AE4C73A135873D9488D27CD4B9C1D90CA9F4023A2669F"
+            },
+            "access_bot": [
+                {
+                    "uid": 3828332850,
+                    "expire": "2027-01-11 14:42:01"
+                }
+            ],
+            "active-clan": true,
+            "botid": 19396113453,
+            "nickname": "kaà¼."
         }
     ]
 }
